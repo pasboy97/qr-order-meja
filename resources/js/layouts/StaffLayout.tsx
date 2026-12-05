@@ -1,5 +1,14 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { ClipboardList, CookingPot, HandPlatter, LayoutGrid, LogOut, UtensilsCrossed, Wallet } from 'lucide-react';
+import {
+    ClipboardList,
+    CookingPot,
+    HandPlatter,
+    LayoutGrid,
+    LogOut,
+    Settings,
+    UtensilsCrossed,
+    Wallet,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Button } from '../components/ui/Button';
@@ -20,6 +29,7 @@ const navigationByRole = {
         { href: '/antar', label: 'Antar', icon: HandPlatter },
         { href: '/admin/menu', label: 'Menu', icon: ClipboardList },
         { href: '/admin/meja', label: 'Meja', icon: LayoutGrid },
+        { href: '/admin/pengaturan', label: 'Toko', icon: Settings },
     ],
     kasir: [{ href: '/kasir', label: 'Kasir', icon: Wallet }],
     pramusaji: [{ href: '/antar', label: 'Antar', icon: HandPlatter }],

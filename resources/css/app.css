@@ -168,6 +168,13 @@
         flex: 1;
     }
 
+    .print-ticket-modifier {
+        display: block;
+        padding-left: 8px;
+        font-size: 9px;
+        line-height: 1.35;
+    }
+
     .print-ticket-total {
         padding-top: 6px;
         font-size: 12px;

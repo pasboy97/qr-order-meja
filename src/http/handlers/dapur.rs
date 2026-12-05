@@ -69,11 +69,30 @@ struct OrderRow {
     dicetak_pada: Option<i64>,
 }
 
+#[derive(db::FromRow)]
+struct KitchenItemRow {
+    id: i64,
+    name: String,
+    price: i64,
+    quantity: i64,
+    catatan: Option<String>,
+}
+
 #[derive(db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct KitchenModifier {
+    nama_grup: String,
+    nama_opsi: String,
+    harga_tambahan: i64,
+}
+
+#[derive(Serialize)]
 struct KitchenItem {
     name: String,
     price: i64,
     quantity: i64,
+    catatan: Option<String>,
+    modifiers: Vec<KitchenModifier>,
 }
 
 #[derive(Serialize)]
@@ -130,14 +149,35 @@ async fn kitchen_orders() -> laravel::Result<Vec<KitchenOrder>> {
 
     for row in rows {
         let pesanan_id = row.id;
-        let items = db::query!(
-            "SELECT nama_menu AS name, harga AS price, jumlah AS quantity
+        let item_rows = db::query!(
+            "SELECT id, nama_menu AS name, harga AS price, jumlah AS quantity, catatan
              FROM item_pesanan
              WHERE pesanan_id = {pesanan_id}
              ORDER BY id"
         )
-        .select_as::<KitchenItem>()
+        .select_as::<KitchenItemRow>()
         .await?;
+        let mut items = Vec::with_capacity(item_rows.len());
+
+        for item in item_rows {
+            let item_id = item.id;
+            let modifiers = db::query!(
+                "SELECT nama_grup, nama_opsi, harga_tambahan
+                 FROM item_pesanan_modifier
+                 WHERE item_pesanan_id = {item_id}
+                 ORDER BY id"
+            )
+            .select_as::<KitchenModifier>()
+            .await?;
+
+            items.push(KitchenItem {
+                name: item.name,
+                price: item.price,
+                quantity: item.quantity,
+                catatan: item.catatan,
+                modifiers,
+            });
+        }
 
         orders.push(KitchenOrder {
             id: row.id,

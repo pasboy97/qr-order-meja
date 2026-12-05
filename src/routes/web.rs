@@ -29,6 +29,7 @@ pub fn routes(route: &mut Router) {
                 route.get("/menu", admin::menu::page);
                 route.get("/meja", admin::meja::page);
                 route.get("/meja/{meja}/qr", admin::meja::qr);
+                route.get("/pengaturan", admin::pengaturan::page);
             });
 
             route.prefix("/api/admin").group(|route| {
@@ -36,11 +37,23 @@ pub fn routes(route: &mut Router) {
                 route.post("/menu", admin::menu::store);
                 route.patch("/menu/{menu}", admin::menu::update);
                 route.delete("/menu/{menu}", admin::menu::destroy);
+                route.post("/menu/{menu}/foto", admin::menu::upload_photo);
+
+                route.get("/menu/{menu}/modifier", admin::menu_modifiers::groups);
+                route.post("/menu/{menu}/modifier", admin::menu_modifiers::store);
+                route.patch("/modifier/{grup_modifier}", admin::menu_modifiers::update);
+                route.delete("/modifier/{grup_modifier}", admin::menu_modifiers::destroy);
+                route.post("/modifier/{grup_modifier}/opsi", admin::menu_modifiers::store_option);
+                route.patch("/opsi/{opsi_modifier}", admin::menu_modifiers::update_option);
+                route.delete("/opsi/{opsi_modifier}", admin::menu_modifiers::destroy_option);
 
                 route.get("/meja", admin::meja::index);
                 route.post("/meja", admin::meja::store);
                 route.patch("/meja/{meja}", admin::meja::update);
                 route.delete("/meja/{meja}", admin::meja::destroy);
+
+                route.get("/pengaturan", admin::pengaturan::index);
+                route.patch("/pengaturan", admin::pengaturan::update);
             });
         });
 

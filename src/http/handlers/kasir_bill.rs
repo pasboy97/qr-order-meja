@@ -5,8 +5,11 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::actions::cash::record_cash_payment;
-use crate::actions::order_items::{OrderLine, generate_order_code, insert_items, resolve_items, validate_lines};
+use crate::actions::menu_catalog::{MenuView, menu_catalog};
+use crate::actions::order_items::OrderLine;
+use crate::actions::orders::{self, OrderDraft};
 use crate::config::SumoPod;
+use crate::models::Pengaturan;
 use crate::services::sumopod;
 use crate::support::qr;
 
@@ -51,11 +54,30 @@ struct BillOrderRow {
     dibuat_pada: i64,
 }
 
+#[derive(db::FromRow)]
+struct BillItemRow {
+    id: i64,
+    name: String,
+    price: i64,
+    quantity: i64,
+    catatan: Option<String>,
+}
+
 #[derive(db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BillModifier {
+    nama_grup: String,
+    nama_opsi: String,
+    harga_tambahan: i64,
+}
+
+#[derive(Serialize)]
 struct BillItem {
     name: String,
     price: i64,
     quantity: i64,
+    catatan: Option<String>,
+    modifiers: Vec<BillModifier>,
 }
 
 #[derive(Serialize)]
@@ -106,14 +128,6 @@ pub struct TableOption {
     nama: String,
 }
 
-#[derive(db::FromRow, Serialize)]
-pub struct MenuOption {
-    id: i64,
-    nama: String,
-    kategori: String,
-    harga: i64,
-}
-
 #[derive(db::FromRow)]
 struct BillCloseOrder {
     id: i64,
@@ -152,14 +166,35 @@ async fn load_bill(bill_id: i64) -> laravel::Result<OpenBill> {
 
     for row in rows {
         let pesanan_id = row.id;
-        let items = db::query!(
-            "SELECT nama_menu AS name, harga AS price, jumlah AS quantity
+        let item_rows = db::query!(
+            "SELECT id, nama_menu AS name, harga AS price, jumlah AS quantity, catatan
              FROM item_pesanan
              WHERE pesanan_id = {pesanan_id}
              ORDER BY id"
         )
-        .select_as::<BillItem>()
+        .select_as::<BillItemRow>()
         .await?;
+        let mut items = Vec::with_capacity(item_rows.len());
+
+        for item in item_rows {
+            let item_id = item.id;
+            let modifiers = db::query!(
+                "SELECT nama_grup, nama_opsi, harga_tambahan
+                 FROM item_pesanan_modifier
+                 WHERE item_pesanan_id = {item_id}
+                 ORDER BY id"
+            )
+            .select_as::<BillModifier>()
+            .await?;
+
+            items.push(BillItem {
+                name: item.name,
+                price: item.price,
+                quantity: item.quantity,
+                catatan: item.catatan,
+                modifiers,
+            });
+        }
 
         total += row.total;
         orders.push(BillOrder {
@@ -251,17 +286,10 @@ pub async fn tables() -> laravel::Result<Json<Vec<TableOption>>> {
     Ok(Json(rows))
 }
 
-pub async fn menu() -> laravel::Result<Json<Vec<MenuOption>>> {
-    let rows = db::query!(
-        "SELECT id, nama, kategori, harga
-         FROM menu
-         WHERE tersedia = 1 AND disembunyikan = 0
-         ORDER BY id"
-    )
-    .select_as::<MenuOption>()
-    .await?;
+pub async fn menu() -> laravel::Result<Json<Vec<MenuView>>> {
+    let menus = menu_catalog().await?.into_iter().filter(|menu| menu.tersedia).collect();
 
-    Ok(Json(rows))
+    Ok(Json(menus))
 }
 
 pub async fn index() -> laravel::Result<Json<Vec<OpenBill>>> {
@@ -279,11 +307,10 @@ pub async fn index() -> laravel::Result<Json<Vec<OpenBill>>> {
 }
 
 pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<OpenBill>> {
-    validate_lines(&input.items)?;
-
     let now = laravel::now().timestamp().as_second();
     let date = laravel::now().strftime("%y%m%d").to_string();
     let meja_id = input.meja_id;
+    let pengaturan = Pengaturan::current().await?;
 
     let bill_id = db::transaction(async |tx| {
         let meja = db::query!(tx, "SELECT id FROM meja WHERE id = {meja_id} AND aktif = 1")
@@ -295,7 +322,6 @@ pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<O
             return Err(laravel::abort_with(409, "Meja ini sudah punya bill terbuka."));
         }
 
-        let (resolved, total) = resolve_items(tx, &input.items).await?;
         let bill_kode = generate_bill_code(tx, meja.id, &date).await?;
         let bill_kode_ref = bill_kode.as_str();
 
@@ -309,19 +335,21 @@ pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<O
         .await?
         .ok_or_else(|| laravel::Error::msg("ID bill tidak diterima dari database."))?;
 
-        let order_kode = generate_order_code(tx, &date).await?;
-        let order_kode_ref = order_kode.as_str();
-        let pesanan_id = db::query!(
+        orders::create(
             tx,
-            "INSERT INTO pesanan (kode, meja_id, status, total, dibuat_pada, bill_id)
-             VALUES ({order_kode_ref}, {meja_id}, 'open_bill', {total}, {now}, {bill_id})
-             RETURNING id"
+            OrderDraft {
+                meja_id,
+                bill_id: Some(bill_id),
+                status: "open_bill",
+                items: &input.items,
+                pengaturan: &pengaturan,
+                pelanggan_hp: None,
+                pelanggan_email: None,
+            },
+            now,
+            &date,
         )
-        .insert_returning_id()
-        .await?
-        .ok_or_else(|| laravel::Error::msg("ID pesanan tidak diterima dari database."))?;
-
-        insert_items(tx, pesanan_id, resolved).await?;
+        .await?;
 
         Ok(bill_id)
     })
@@ -331,10 +359,9 @@ pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<O
 }
 
 pub async fn add(Params(meja_id): Params<i64>, Valid(input): Valid<AddBillOrder>) -> laravel::Result<Json<OpenBill>> {
-    validate_lines(&input.items)?;
-
     let now = laravel::now().timestamp().as_second();
     let date = laravel::now().strftime("%y%m%d").to_string();
+    let pengaturan = Pengaturan::current().await?;
 
     let bill_id = db::transaction(async |tx| {
         let bill = open_bill_for_meja(tx, meja_id)
@@ -357,21 +384,21 @@ pub async fn add(Params(meja_id): Params<i64>, Valid(input): Valid<AddBillOrder>
             ));
         }
 
-        let (resolved, total) = resolve_items(tx, &input.items).await?;
-        let order_kode = generate_order_code(tx, &date).await?;
-        let order_kode_ref = order_kode.as_str();
-
-        let pesanan_id = db::query!(
+        orders::create(
             tx,
-            "INSERT INTO pesanan (kode, meja_id, status, total, dibuat_pada, bill_id)
-             VALUES ({order_kode_ref}, {meja_id}, 'open_bill', {total}, {now}, {bill_id})
-             RETURNING id"
+            OrderDraft {
+                meja_id,
+                bill_id: Some(bill_id),
+                status: "open_bill",
+                items: &input.items,
+                pengaturan: &pengaturan,
+                pelanggan_hp: None,
+                pelanggan_email: None,
+            },
+            now,
+            &date,
         )
-        .insert_returning_id()
-        .await?
-        .ok_or_else(|| laravel::Error::msg("ID pesanan tidak diterima dari database."))?;
-
-        insert_items(tx, pesanan_id, resolved).await?;
+        .await?;
 
         Ok(bill_id)
     })

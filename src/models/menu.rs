@@ -9,6 +9,7 @@ pub struct Menu {
     pub kategori: String,
     pub harga: i64,
     pub gambar_url: Option<String>,
+    pub foto: Option<String>,
     #[default]
     pub tersedia: bool,
     #[default]

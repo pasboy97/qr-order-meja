@@ -31,11 +31,30 @@ struct DeliveryOrderRow {
     meja_nama: String,
 }
 
+#[derive(db::FromRow)]
+struct DeliveryItemRow {
+    id: i64,
+    name: String,
+    price: i64,
+    quantity: i64,
+    catatan: Option<String>,
+}
+
 #[derive(db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DeliveryModifier {
+    nama_grup: String,
+    nama_opsi: String,
+    harga_tambahan: i64,
+}
+
+#[derive(Serialize)]
 struct DeliveryItem {
     name: String,
     price: i64,
     quantity: i64,
+    catatan: Option<String>,
+    modifiers: Vec<DeliveryModifier>,
 }
 
 #[derive(Serialize)]
@@ -84,14 +103,35 @@ async fn ready_orders() -> laravel::Result<Vec<DeliveryOrder>> {
 
     for row in rows {
         let pesanan_id = row.id;
-        let items = db::query!(
-            "SELECT nama_menu AS name, harga AS price, jumlah AS quantity
+        let item_rows = db::query!(
+            "SELECT id, nama_menu AS name, harga AS price, jumlah AS quantity, catatan
              FROM item_pesanan
              WHERE pesanan_id = {pesanan_id}
              ORDER BY id"
         )
-        .select_as::<DeliveryItem>()
+        .select_as::<DeliveryItemRow>()
         .await?;
+        let mut items = Vec::with_capacity(item_rows.len());
+
+        for item in item_rows {
+            let item_id = item.id;
+            let modifiers = db::query!(
+                "SELECT nama_grup, nama_opsi, harga_tambahan
+                 FROM item_pesanan_modifier
+                 WHERE item_pesanan_id = {item_id}
+                 ORDER BY id"
+            )
+            .select_as::<DeliveryModifier>()
+            .await?;
+
+            items.push(DeliveryItem {
+                name: item.name,
+                price: item.price,
+                quantity: item.quantity,
+                catatan: item.catatan,
+                modifiers,
+            });
+        }
 
         orders.push(DeliveryOrder {
             id: row.id,

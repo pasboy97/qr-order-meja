@@ -8,11 +8,20 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import { cn } from '../components/ui/cn';
 import { apiErrorMessage, apiRequest } from '../lib/api';
 import { formatTime } from '../lib/datetime';
+import { formatRupiah } from '../lib/format';
+
+interface DeliveryModifier {
+    namaGrup: string;
+    namaOpsi: string;
+    hargaTambahan: number;
+}
 
 interface DeliveryItem {
     name: string;
     price: number;
     quantity: number;
+    catatan: string | null;
+    modifiers: DeliveryModifier[];
 }
 
 interface DeliveryOrder {
@@ -146,12 +155,28 @@ export default function Antar() {
 
                             <CardContent className="space-y-3">
                                 <ul className="space-y-1 text-sm">
-                                    {order.items.map((item) => (
-                                        <li key={item.name} className="flex justify-between gap-3">
+                                    {order.items.map((item, index) => (
+                                        <li key={`${item.name}-${index}`} className="space-y-0.5">
                                             <span className="text-ink">
                                                 <span className="font-semibold text-primary-700">{item.quantity}x</span>{' '}
                                                 {item.name}
                                             </span>
+                                            {item.modifiers.length > 0 && (
+                                                <p className="pl-5 text-xs font-medium text-primary-700">
+                                                    {item.modifiers
+                                                        .map((modifier) =>
+                                                            modifier.hargaTambahan > 0
+                                                                ? `${modifier.namaOpsi} (+${formatRupiah(modifier.hargaTambahan)})`
+                                                                : modifier.namaOpsi,
+                                                        )
+                                                        .join(', ')}
+                                                </p>
+                                            )}
+                                            {item.catatan && (
+                                                <p className="pl-5 text-xs text-warning-strong">
+                                                    Catatan: {item.catatan}
+                                                </p>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>

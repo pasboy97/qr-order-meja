@@ -10,6 +10,19 @@ use serde::Deserialize;
 pub struct OrderLine {
     pub menu_id: i64,
     pub jumlah: i64,
+    #[serde(default)]
+    pub opsi_modifier_ids: Vec<i64>,
+    #[serde(default)]
+    pub catatan: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ResolvedModifier {
+    pub grup_id: i64,
+    pub opsi_id: i64,
+    pub nama_grup: String,
+    pub nama_opsi: String,
+    pub harga_tambahan: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -18,6 +31,8 @@ pub struct ResolvedOrderItem {
     pub nama: String,
     pub harga: i64,
     pub jumlah: i64,
+    pub modifiers: Vec<ResolvedModifier>,
+    pub catatan: Option<String>,
 }
 
 #[derive(db::FromRow)]
@@ -28,6 +43,21 @@ struct MenuRow {
     disembunyikan: i64,
 }
 
+#[derive(db::FromRow)]
+struct ModifierGroupRow {
+    id: i64,
+    nama: String,
+    wajib: i64,
+    maks_pilih: i64,
+}
+
+#[derive(db::FromRow)]
+struct ModifierOptionRow {
+    id: i64,
+    nama: String,
+    harga_tambahan: i64,
+}
+
 pub fn validate_lines(items: &[OrderLine]) -> laravel::Result<()> {
     if items.is_empty() {
         return Err(laravel::abort_with(422, "Keranjang masih kosong. Pilih menu dulu."));
@@ -36,8 +66,6 @@ pub fn validate_lines(items: &[OrderLine]) -> laravel::Result<()> {
     if items.len() > 30 {
         return Err(laravel::abort_with(422, "Satu pesanan maksimal 30 baris item."));
     }
-
-    let mut seen = HashSet::with_capacity(items.len());
 
     for item in items {
         if item.menu_id <= 0 {
@@ -51,15 +79,23 @@ pub fn validate_lines(items: &[OrderLine]) -> laravel::Result<()> {
             return Err(laravel::abort_with(422, "Jumlah setiap item harus antara 1 sampai 20."));
         }
 
-        if !seen.insert(item.menu_id) {
-            return Err(laravel::abort_with(
-                422,
-                "Setiap menu hanya boleh muncul satu kali di keranjang.",
-            ));
+        if item
+            .catatan
+            .as_deref()
+            .is_some_and(|catatan| catatan.chars().count() > 500)
+        {
+            return Err(laravel::abort_with(422, "Catatan item maksimal 500 karakter."));
         }
     }
 
     Ok(())
+}
+
+fn normalisasi_catatan(catatan: Option<&str>) -> Option<String> {
+    catatan
+        .map(str::trim)
+        .filter(|catatan| !catatan.is_empty())
+        .map(ToOwned::to_owned)
 }
 
 pub async fn resolve_items(
@@ -101,12 +137,97 @@ pub async fn resolve_items(
             ));
         }
 
-        total += menu.harga * item.jumlah;
+        let selected: HashSet<i64> = item.opsi_modifier_ids.iter().copied().collect();
+
+        if selected.len() != item.opsi_modifier_ids.len() {
+            return Err(laravel::abort_with(
+                422,
+                "Opsi modifier tidak boleh dipilih dua kali pada item yang sama.",
+            ));
+        }
+
+        let groups = db::query!(
+            tx,
+            "SELECT id, nama, wajib, maks_pilih
+             FROM grup_modifier
+             WHERE menu_id = {menu_id}
+             ORDER BY urutan ASC, id ASC"
+        )
+        .select_as::<ModifierGroupRow>()
+        .await?;
+
+        let mut modifiers = Vec::new();
+        let mut matched = 0_usize;
+
+        for group in groups {
+            let grup_id = group.id;
+            let options = db::query!(
+                tx,
+                "SELECT id, nama, harga_tambahan
+                 FROM opsi_modifier
+                 WHERE grup_id = {grup_id}
+                 ORDER BY urutan ASC, id ASC"
+            )
+            .select_as::<ModifierOptionRow>()
+            .await?;
+            let mut chosen = 0_i64;
+
+            for option in options {
+                if !selected.contains(&option.id) {
+                    continue;
+                }
+
+                chosen += 1;
+                matched += 1;
+                modifiers.push(ResolvedModifier {
+                    grup_id: group.id,
+                    opsi_id: option.id,
+                    nama_grup: group.nama.clone(),
+                    nama_opsi: option.nama,
+                    harga_tambahan: option.harga_tambahan,
+                });
+            }
+
+            if group.wajib != 0 && chosen == 0 {
+                return Err(laravel::abort_with(
+                    422,
+                    format!("Pilih {} untuk {}.", group.nama, menu.nama),
+                ));
+            }
+
+            if group.maks_pilih > 0 && chosen > group.maks_pilih {
+                return Err(laravel::abort_with(
+                    422,
+                    format!(
+                        "{} untuk {} maksimal {} pilihan.",
+                        group.nama, menu.nama, group.maks_pilih
+                    ),
+                ));
+            }
+        }
+
+        if matched != selected.len() {
+            return Err(laravel::abort_with(
+                422,
+                format!(
+                    "Ada pilihan modifier yang tidak berlaku untuk {}. Muat ulang halaman lalu coba lagi.",
+                    menu.nama
+                ),
+            ));
+        }
+
+        let harga_tambahan = modifiers.iter().map(|modifier| modifier.harga_tambahan).sum::<i64>();
+        let harga = menu.harga + harga_tambahan;
+        let catatan = normalisasi_catatan(item.catatan.as_deref());
+
+        total += harga * item.jumlah;
         resolved.push(ResolvedOrderItem {
             menu_id,
             nama: menu.nama,
-            harga: menu.harga,
+            harga,
             jumlah: item.jumlah,
+            modifiers,
+            catatan,
         });
     }
 
@@ -123,14 +244,35 @@ pub async fn insert_items(
         let nama_menu = item.nama.as_str();
         let harga = item.harga;
         let jumlah = item.jumlah;
+        let catatan = item.catatan.as_deref();
 
-        db::query!(
+        let item_id = db::query!(
             tx,
-            "INSERT INTO item_pesanan (pesanan_id, menu_id, nama_menu, harga, jumlah)
-             VALUES ({pesanan_id}, {menu_id}, {nama_menu}, {harga}, {jumlah})"
+            "INSERT INTO item_pesanan (pesanan_id, menu_id, nama_menu, harga, jumlah, catatan)
+             VALUES ({pesanan_id}, {menu_id}, {nama_menu}, {harga}, {jumlah}, {catatan})
+             RETURNING id"
         )
-        .insert()
-        .await?;
+        .insert_returning_id()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("ID item pesanan tidak diterima dari database."))?;
+
+        for modifier in item.modifiers {
+            let grup_id = modifier.grup_id;
+            let opsi_id = modifier.opsi_id;
+            let nama_grup = modifier.nama_grup.as_str();
+            let nama_opsi = modifier.nama_opsi.as_str();
+            let harga_tambahan = modifier.harga_tambahan;
+
+            db::query!(
+                tx,
+                "INSERT INTO item_pesanan_modifier
+                    (item_pesanan_id, grup_id, opsi_id, nama_grup, nama_opsi, harga_tambahan)
+                 VALUES
+                    ({item_id}, {grup_id}, {opsi_id}, {nama_grup}, {nama_opsi}, {harga_tambahan})"
+            )
+            .insert()
+            .await?;
+        }
     }
 
     Ok(())

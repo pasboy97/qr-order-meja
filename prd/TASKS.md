@@ -30,3 +30,16 @@
 - [x] **Task 3.3 (Bersih-bersih Kode)**: Hapus TODO, kode mati, log debug, dan data dummy dari Tahap 1; pastikan tidak ada kunci rahasia di kode; jalankan lint dan typecheck (Rust dan TypeScript).
 - [x] **Task 3.4 (README)**: Tulis README.md sesuai Panduan README di Bab 10.
 - [ ] **Task 3.5 (Build & Deploy)**: Build production (`cargo build --release` + build frontend), deploy binary ke server dengan disk persisten, atur `APP_URL` dan URL webhook di dashboard SumoPod Managed Payment, serta siapkan Chrome `--kiosk-printing` di perangkat dapur.
+
+## 12. Revisi ESB
+
+*Tujuan: Menyesuaikan pengalaman pelanggan dan operasional dengan acuan ESB Order, tanpa mengubah alur status pesanan yang sudah ada.*
+
+- [x] **Task 12.1 (Modifier Menu)**: Tabel `grup_modifier` dan `opsi_modifier`, CRUD admin per menu, validasi wajib/maks pilih, snapshot modifier pada item pesanan, serta tampilan modifier di dapur, kasir, open bill, dan cetak tiket.
+- [x] **Task 12.2 (Foto Menu)**: Kolom `foto`, unggah gambar ke disk `public`, tampilan foto di admin, kartu menu pelanggan, dan modal detail dengan placeholder bila kosong.
+- [x] **Task 12.3 (Tampilan Pelanggan)**: Banner toko dan nomor meja, jam buka, pencarian, tab kategori horizontal, bagian Paling Laris, grid dua kolom, modal modifier, catatan per item, dan stepper jumlah di kartu.
+- [x] **Task 12.4 (Checkout & Biaya)**: Checkout dengan edit item, Menu Terkait, info pelanggan opsional, subtotal, pajak PB1, service charge, dan total server-side. Pengaturan toko tersedia di `/admin/pengaturan`.
+- [x] **Task 12.5 (Pembayaran)**: Ringkasan biaya yang bisa dibuka, info pelanggan tersimpan, dan QRIS tetap berjalan seperti sebelumnya.
+- [x] **Task 12.6 (Kasir Open Bill)**: Form menu kasir memakai modal modifier yang sama dan mengirim snapshot modifier ke pesanan bill.
+- [x] **Task 12.7 (Seed & Uji)**: Seeder modifier contoh untuk Kopi Susu Gula Aren dan Nasi Goreng Kampung, uji pesanan pelanggan dengan modifier, open bill dengan modifier dan biaya, CRUD modifier, serta unggah foto.
+- [x] **Task 12.8 (Dokumentasi)**: README dan TASKS diperbarui. Promo, voucher, dan loyalty dicatat sebagai rencana berikutnya.

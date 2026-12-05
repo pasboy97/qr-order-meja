@@ -1,7 +1,7 @@
 use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 
-use crate::models::Staf;
+use crate::models::{Pengaturan, Staf};
 
 pub struct HandleInertiaRequests;
 
@@ -9,10 +9,12 @@ impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let staf: Option<Staf> = request.user().await?;
         let peran = staf.map(|staf| staf.peran);
+        let pengaturan = Pengaturan::current().await?;
 
         Ok(props! {
             name => laravel::config().app.name.clone(),
-            restaurantName => "Restoran Ku",
+            restaurantName => pengaturan.nama_toko,
+            jamBuka => pengaturan.jam_buka,
             peran => peran,
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })

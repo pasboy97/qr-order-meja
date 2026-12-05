@@ -1,7 +1,9 @@
-import { Minus, Plus, ReceiptText } from 'lucide-react';
+import { ImageOff, Minus, Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { QrImage } from '../QrImage';
+import { MenuCustomizer } from '../menu/MenuCustomizer';
+import type { MenuForOrder, MenuSelection } from '../menu/MenuCustomizer';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -10,23 +12,25 @@ import { cn } from '../ui/cn';
 import { apiErrorMessage, apiRequest } from '../../lib/api';
 import { formatTime } from '../../lib/datetime';
 import { formatRupiah } from '../../lib/format';
+import type { CartModifier } from '../../contexts/CartContext';
 
 interface TableOption {
     id: number;
     nama: string;
 }
 
-interface MenuOption {
-    id: number;
-    nama: string;
-    kategori: string;
-    harga: number;
+interface BillModifier {
+    namaGrup: string;
+    namaOpsi: string;
+    hargaTambahan: number;
 }
 
 interface BillItem {
     name: string;
     price: number;
     quantity: number;
+    catatan: string | null;
+    modifiers: BillModifier[];
 }
 
 interface BillOrder {
@@ -72,94 +76,38 @@ interface QrisInfo {
     qrSvg: string | null;
 }
 
+interface DraftLine {
+    key: string;
+    menuId: number;
+    quantity: number;
+    modifiers: CartModifier[];
+    catatan: string;
+}
+
+interface CustomizerState {
+    menu: MenuForOrder;
+    initial: MenuSelection | null;
+    editingKey: string | null;
+}
+
 type BillMode = 'create' | 'view' | 'add';
 
 interface OpenBillPanelProps {
     onChanged: () => void | Promise<void>;
 }
 
-interface MenuPickerProps {
-    menu: MenuOption[];
-    quantities: Record<number, number>;
-    onQuantity: (menuId: number, quantity: number) => void;
-    onSubmit: () => void;
-    submitLabel: string;
-    processing: boolean;
-    error: string | null;
+function draftKey(): string {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-function MenuPicker({ menu, quantities, onQuantity, onSubmit, submitLabel, processing, error }: MenuPickerProps) {
-    const total = menu.reduce((sum, item) => sum + item.harga * (quantities[item.id] ?? 0), 0);
-    const hasItems = Object.values(quantities).some((quantity) => quantity > 0);
-
-    return (
-        <div className="space-y-3">
-            <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
-                {menu.map((item) => {
-                    const quantity = quantities[item.id] ?? 0;
-
-                    return (
-                        <div
-                            key={item.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-button border border-line bg-surface p-3"
-                        >
-                            <div className="min-w-0">
-                                <p className="font-semibold text-ink">{item.nama}</p>
-                                <p className="text-xs text-muted">
-                                    {item.kategori} · {formatRupiah(item.harga)}
-                                </p>
-                            </div>
-
-                            <div className="inline-flex items-center rounded-button border border-line">
-                                <button
-                                    type="button"
-                                    onClick={() => onQuantity(item.id, quantity - 1)}
-                                    disabled={quantity === 0}
-                                    aria-label={`Kurangi ${item.nama}`}
-                                    className="grid size-10 place-items-center rounded-l-button text-muted transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
-                                >
-                                    <Minus className="size-4" aria-hidden />
-                                </button>
-                                <span className="min-w-8 text-center text-sm font-bold tabular-nums text-ink">
-                                    {quantity}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => onQuantity(item.id, quantity + 1)}
-                                    disabled={quantity >= 20}
-                                    aria-label={`Tambah ${item.nama}`}
-                                    className="grid size-10 place-items-center rounded-r-button text-muted transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
-                                >
-                                    <Plus className="size-4" aria-hidden />
-                                </button>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            {menu.length === 0 && <p className="text-sm text-muted">Belum ada menu yang tersedia.</p>}
-
-            {error && (
-                <p
-                    role="alert"
-                    className="rounded-button border border-error/30 bg-error/10 px-3 py-2 text-sm text-error-strong"
-                >
-                    {error}
-                </p>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-                <div>
-                    <p className="text-xs text-muted">Total pilihan</p>
-                    <p className="text-lg font-bold text-primary-700">{formatRupiah(total)}</p>
-                </div>
-                <Button type="button" loading={processing} disabled={!hasItems} onClick={onSubmit}>
-                    {submitLabel}
-                </Button>
-            </div>
-        </div>
-    );
+function modifierText(modifiers: CartModifier[] | BillModifier[]): string {
+    return modifiers
+        .map((modifier) =>
+            modifier.hargaTambahan > 0
+                ? `${modifier.namaOpsi} (+${formatRupiah(modifier.hargaTambahan)})`
+                : modifier.namaOpsi,
+        )
+        .join(', ');
 }
 
 function paymentStatusLabel(status: string | null): string {
@@ -177,9 +125,174 @@ function paymentStatusLabel(status: string | null): string {
     }
 }
 
+interface BillMenuPickerProps {
+    menu: MenuForOrder[];
+    draft: DraftLine[];
+    onPick: (menu: MenuForOrder) => void;
+    onEdit: (line: DraftLine) => void;
+    onQuantity: (key: string, quantity: number) => void;
+    onRemove: (key: string) => void;
+    onSubmit: () => void;
+    submitLabel: string;
+    processing: boolean;
+    error: string | null;
+}
+
+function BillMenuPicker({
+    menu,
+    draft,
+    onPick,
+    onEdit,
+    onQuantity,
+    onRemove,
+    onSubmit,
+    submitLabel,
+    processing,
+    error,
+}: BillMenuPickerProps) {
+    const subtotal = draft.reduce((sum, line) => {
+        const item = menu.find((candidate) => candidate.id === line.menuId);
+        const extra = line.modifiers.reduce((total, modifier) => total + modifier.hargaTambahan, 0);
+
+        return item ? sum + (item.harga + extra) * line.quantity : sum;
+    }, 0);
+
+    return (
+        <div className="space-y-4">
+            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                {menu.map((item) => {
+                    const foto = item.fotoUrl ?? item.gambarUrl;
+
+                    return (
+                        <div
+                            key={item.id}
+                            className="flex items-center gap-3 rounded-button border border-line bg-surface p-2.5"
+                        >
+                            <div className="size-12 shrink-0 overflow-hidden rounded-button bg-canvas">
+                                {foto ? (
+                                    <img src={foto} alt={item.nama} loading="lazy" className="size-full object-cover" />
+                                ) : (
+                                    <div className="grid size-full place-items-center text-muted">
+                                        <ImageOff className="size-4" aria-hidden />
+                                    </div>
+                                )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate font-semibold text-ink">{item.nama}</p>
+                                <p className="text-xs text-muted">
+                                    {item.kategori} · {formatRupiah(item.harga)}
+                                </p>
+                            </div>
+                            <Button type="button" size="sm" variant="secondary" onClick={() => onPick(item)}>
+                                Pilih
+                            </Button>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {menu.length === 0 && <p className="text-sm text-muted">Belum ada menu yang tersedia.</p>}
+
+            {draft.length > 0 && (
+                <div className="space-y-2 rounded-button border border-line bg-canvas p-3">
+                    <p className="text-sm font-bold text-ink">Pilihan untuk bill</p>
+                    {draft.map((line) => {
+                        const item = menu.find((candidate) => candidate.id === line.menuId);
+                        const extra = line.modifiers.reduce((total, modifier) => total + modifier.hargaTambahan, 0);
+                        const unit = (item?.harga ?? 0) + extra;
+
+                        return (
+                            <div
+                                key={line.key}
+                                className="space-y-1 border-b border-line py-2 last:border-b-0 last:pb-0"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-ink">{item?.nama ?? 'Menu'}</p>
+                                        {line.modifiers.length > 0 && (
+                                            <p className="text-xs text-primary-700">{modifierText(line.modifiers)}</p>
+                                        )}
+                                        {line.catatan && (
+                                            <p className="text-xs text-warning-strong">Catatan: {line.catatan}</p>
+                                        )}
+                                    </div>
+                                    <p className="shrink-0 text-sm font-bold text-ink">
+                                        {formatRupiah(unit * line.quantity)}
+                                    </p>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="inline-flex items-center rounded-button border border-line bg-surface">
+                                        <button
+                                            type="button"
+                                            onClick={() => onQuantity(line.key, line.quantity - 1)}
+                                            aria-label={`Kurangi ${item?.nama ?? 'menu'}`}
+                                            className="grid size-9 place-items-center rounded-l-button text-muted hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset"
+                                        >
+                                            <Minus className="size-4" aria-hidden />
+                                        </button>
+                                        <span className="min-w-8 text-center text-sm font-bold tabular-nums text-ink">
+                                            {line.quantity}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => onQuantity(line.key, line.quantity + 1)}
+                                            disabled={line.quantity >= 20}
+                                            aria-label={`Tambah ${item?.nama ?? 'menu'}`}
+                                            className="grid size-9 place-items-center rounded-r-button text-muted hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
+                                        >
+                                            <Plus className="size-4" aria-hidden />
+                                        </button>
+                                    </div>
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => onEdit(line)}
+                                            className="inline-flex min-h-9 items-center gap-1 rounded-button px-2 text-xs font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+                                        >
+                                            <Pencil className="size-3.5" aria-hidden />
+                                            Ubah
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => onRemove(line.key)}
+                                            aria-label={`Hapus ${item?.nama ?? 'menu'}`}
+                                            className="grid size-9 place-items-center rounded-button text-muted hover:bg-error/10 hover:text-error-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
+                                        >
+                                            <Trash2 className="size-4" aria-hidden />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+
+            {error && (
+                <p
+                    role="alert"
+                    className="rounded-button border border-error/30 bg-error/10 px-3 py-2 text-sm text-error-strong"
+                >
+                    {error}
+                </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+                <div>
+                    <p className="text-xs text-muted">Subtotal item</p>
+                    <p className="text-lg font-bold text-primary-700">{formatRupiah(subtotal)}</p>
+                </div>
+                <Button type="button" loading={processing} disabled={draft.length === 0} onClick={onSubmit}>
+                    {submitLabel}
+                </Button>
+            </div>
+        </div>
+    );
+}
+
 export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
     const [tables, setTables] = useState<TableOption[]>([]);
-    const [menu, setMenu] = useState<MenuOption[]>([]);
+    const [menu, setMenu] = useState<MenuForOrder[]>([]);
     const [bills, setBills] = useState<OpenBill[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -187,7 +300,8 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
     const [notice, setNotice] = useState<string | null>(null);
     const [selectedTableId, setSelectedTableId] = useState<number | null>(null);
     const [mode, setMode] = useState<BillMode | null>(null);
-    const [quantities, setQuantities] = useState<Record<number, number>>({});
+    const [draft, setDraft] = useState<DraftLine[]>([]);
+    const [customizer, setCustomizer] = useState<CustomizerState | null>(null);
     const [processing, setProcessing] = useState(false);
     const [qris, setQris] = useState<QrisInfo | null>(null);
 
@@ -197,7 +311,7 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
         try {
             const [tableData, menuData, billData] = await Promise.all([
                 apiRequest<TableOption[]>('/api/kasir/meja', { method: 'GET' }),
-                apiRequest<MenuOption[]>('/api/kasir/menu', { method: 'GET' }),
+                apiRequest<MenuForOrder[]>('/api/kasir/menu', { method: 'GET' }),
                 apiRequest<OpenBill[]>('/api/kasir/bill', { method: 'GET' }),
             ]);
 
@@ -218,40 +332,63 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
 
     const selectedTable = tables.find((table) => table.id === selectedTableId) ?? null;
     const selectedBill = bills.find((bill) => bill.tableId === selectedTableId) ?? null;
-
-    const draftItems = Object.entries(quantities).flatMap(([menuId, quantity]) => {
-        const id = Number(menuId);
-
-        return Number.isInteger(id) && quantity > 0 ? [{ menuId: id, jumlah: quantity }] : [];
-    });
+    const selectedMenu = customizer?.menu ?? null;
 
     function chooseTable(table: TableOption) {
         const bill = bills.find((candidate) => candidate.tableId === table.id) ?? null;
 
         setSelectedTableId(table.id);
         setMode(bill ? 'view' : 'create');
-        setQuantities({});
+        setDraft([]);
         setActionError(null);
         setNotice(null);
         setQris(null);
     }
 
-    function setQuantity(menuId: number, quantity: number) {
-        setQuantities((current) => {
-            const next = { ...current };
+    function addDraftLine(selection: MenuSelection) {
+        if (!customizer) {
+            return;
+        }
 
-            if (quantity <= 0) {
-                delete next[menuId];
-            } else {
-                next[menuId] = Math.min(20, quantity);
-            }
+        if (customizer.editingKey) {
+            setDraft((current) =>
+                current.map((line) =>
+                    line.key === customizer.editingKey
+                        ? {
+                              ...line,
+                              quantity: selection.quantity,
+                              modifiers: selection.modifiers,
+                              catatan: selection.catatan,
+                          }
+                        : line,
+                ),
+            );
+        } else {
+            setDraft((current) => [
+                ...current,
+                {
+                    key: draftKey(),
+                    menuId: customizer.menu.id,
+                    quantity: selection.quantity,
+                    modifiers: selection.modifiers,
+                    catatan: selection.catatan,
+                },
+            ]);
+        }
 
-            return next;
-        });
+        setCustomizer(null);
+    }
+
+    function setDraftQuantity(key: string, quantity: number) {
+        setDraft((current) =>
+            quantity <= 0
+                ? current.filter((line) => line.key !== key)
+                : current.map((line) => (line.key === key ? { ...line, quantity: Math.min(20, quantity) } : line)),
+        );
     }
 
     async function submitItems() {
-        if (!selectedTable || draftItems.length === 0) {
+        if (!selectedTable || draft.length === 0) {
             return;
         }
 
@@ -259,16 +396,23 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
         setActionError(null);
         setNotice(null);
 
+        const items = draft.map((line) => ({
+            menuId: line.menuId,
+            jumlah: line.quantity,
+            opsiModifierIds: line.modifiers.map((modifier) => modifier.opsiId),
+            catatan: line.catatan || null,
+        }));
+
         try {
             const url = mode === 'add' ? `/api/kasir/bill/${selectedTable.id}/tambah` : '/api/kasir/bill';
-            const body = mode === 'add' ? { items: draftItems } : { mejaId: selectedTable.id, items: draftItems };
+            const body = mode === 'add' ? { items } : { mejaId: selectedTable.id, items };
 
             await apiRequest<OpenBill>(url, { method: 'POST', body: JSON.stringify(body) });
             await load();
             await onChanged();
 
             setMode('view');
-            setQuantities({});
+            setDraft([]);
             setQris(null);
             setNotice(
                 mode === 'add'
@@ -317,7 +461,7 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
                 setSelectedTableId(null);
                 setMode(null);
                 setQris(null);
-                setQuantities({});
+                setDraft([]);
             }
         } catch (failure) {
             setActionError(apiErrorMessage(failure));
@@ -350,7 +494,7 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
                         Open Bill
                     </h2>
                     <p className="text-sm text-muted">
-                        Buka bill per meja, tambah pesanan, lalu tutup dengan tunai atau QRIS.
+                        Buka bill per meja, tambah pesanan dengan modifier, lalu tutup dengan tunai atau QRIS.
                     </p>
                 </div>
                 <Button variant="secondary" size="sm" onClick={() => void load()} loading={loading}>
@@ -433,13 +577,34 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
                 <Card>
                     <CardHeader>
                         <CardTitle>Buka Bill {selectedTable.nama}</CardTitle>
-                        <CardDescription>Pilih menu. Pesanan langsung diteruskan ke dapur.</CardDescription>
+                        <CardDescription>
+                            Pilih menu dan modifier. Pesanan langsung diteruskan ke dapur.
+                        </CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <MenuPicker
+                        <BillMenuPicker
                             menu={menu}
-                            quantities={quantities}
-                            onQuantity={setQuantity}
+                            draft={draft}
+                            onPick={(item) => setCustomizer({ menu: item, initial: null, editingKey: null })}
+                            onEdit={(line) => {
+                                const item = menu.find((candidate) => candidate.id === line.menuId);
+
+                                if (!item) {
+                                    return;
+                                }
+
+                                setCustomizer({
+                                    menu: item,
+                                    initial: {
+                                        modifiers: line.modifiers,
+                                        catatan: line.catatan,
+                                        quantity: line.quantity,
+                                    },
+                                    editingKey: line.key,
+                                });
+                            }}
+                            onQuantity={setDraftQuantity}
+                            onRemove={(key) => setDraft((current) => current.filter((line) => line.key !== key))}
                             onSubmit={() => void submitItems()}
                             submitLabel="Buat Bill"
                             processing={processing}
@@ -477,18 +642,30 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
                                         </div>
                                         <StatusBadge status={order.status} />
                                     </div>
-                                    <ul className="mt-2 space-y-1 text-sm">
-                                        {order.items.map((item) => (
-                                            <li key={item.name} className="flex justify-between gap-3">
-                                                <span className="text-ink">
-                                                    <span className="font-semibold text-primary-700">
-                                                        {item.quantity}x
-                                                    </span>{' '}
-                                                    {item.name}
-                                                </span>
-                                                <span className="text-muted">
-                                                    {formatRupiah(item.price * item.quantity)}
-                                                </span>
+                                    <ul className="mt-2 space-y-2 text-sm">
+                                        {order.items.map((item, index) => (
+                                            <li key={`${order.id}-${index}`} className="space-y-0.5">
+                                                <div className="flex justify-between gap-3">
+                                                    <span className="text-ink">
+                                                        <span className="font-semibold text-primary-700">
+                                                            {item.quantity}x
+                                                        </span>{' '}
+                                                        {item.name}
+                                                    </span>
+                                                    <span className="text-muted">
+                                                        {formatRupiah(item.price * item.quantity)}
+                                                    </span>
+                                                </div>
+                                                {item.modifiers.length > 0 && (
+                                                    <p className="pl-5 text-xs font-medium text-primary-700">
+                                                        {modifierText(item.modifiers)}
+                                                    </p>
+                                                )}
+                                                {item.catatan && (
+                                                    <p className="pl-5 text-xs text-warning-strong">
+                                                        Catatan: {item.catatan}
+                                                    </p>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
@@ -544,10 +721,31 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
                         {mode === 'add' && (
                             <div className="border-t border-line pt-4">
                                 <p className="mb-2 font-semibold text-ink">Tambah pesanan</p>
-                                <MenuPicker
+                                <BillMenuPicker
                                     menu={menu}
-                                    quantities={quantities}
-                                    onQuantity={setQuantity}
+                                    draft={draft}
+                                    onPick={(item) => setCustomizer({ menu: item, initial: null, editingKey: null })}
+                                    onEdit={(line) => {
+                                        const item = menu.find((candidate) => candidate.id === line.menuId);
+
+                                        if (!item) {
+                                            return;
+                                        }
+
+                                        setCustomizer({
+                                            menu: item,
+                                            initial: {
+                                                modifiers: line.modifiers,
+                                                catatan: line.catatan,
+                                                quantity: line.quantity,
+                                            },
+                                            editingKey: line.key,
+                                        });
+                                    }}
+                                    onQuantity={setDraftQuantity}
+                                    onRemove={(key) =>
+                                        setDraft((current) => current.filter((line) => line.key !== key))
+                                    }
                                     onSubmit={() => void submitItems()}
                                     submitLabel="Tambah ke Bill"
                                     processing={processing}
@@ -613,6 +811,15 @@ export function OpenBillPanel({ onChanged }: OpenBillPanelProps) {
                         </div>
                     </CardContent>
                 </Card>
+            )}
+
+            {selectedMenu && customizer && (
+                <MenuCustomizer
+                    menu={selectedMenu}
+                    initial={customizer.initial}
+                    onClose={() => setCustomizer(null)}
+                    onSubmit={addDraftLine}
+                />
             )}
         </section>
     );

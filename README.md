@@ -5,15 +5,17 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 ## Fitur Utama
 
 - Order makanan lewat scan QR meja. Setiap meja punya token dan QR unik yang membuka menu dengan nama meja sudah terisi.
-- Menu digital interaktif per kategori, dengan keranjang, ubah jumlah, total rupiah, dan penanda menu habis.
-- Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur.
-- Open bill untuk kasir: buka bill per meja, tambah pesanan yang langsung diteruskan ke dapur, lalu tutup dengan tunai atau QRIS.
+- Menu digital interaktif dengan foto, pencarian, tab kategori, bagian Paling Laris, dan kartu menu dua kolom yang nyaman di HP.
+- Modifier menu: grup wajib atau opsional dengan batas pilihan, harga tambahan, dan snapshot pilihan pada setiap item pesanan.
+- Checkout pelanggan dengan catatan per item, upsell Menu Terkait, info pelanggan opsional, serta rincian pajak PB1 dan service charge.
+- Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur lengkap dengan modifier.
+- Open bill untuk kasir: buka bill per meja, tambah pesanan dengan modifier, lalu tutup dengan tunai atau QRIS.
 - Pembayaran mandiri dengan QRIS melalui SumoPod Managed Payment, lengkap dengan masa berlaku, status pembayaran, dan pembaruan status pesanan.
-- Login staf, kelola menu, kelola meja, dan cetak QR meja.
+- Login staf, kelola menu, kelola modifier, unggah foto menu, kelola meja, cetak QR meja, dan pengaturan toko.
 
 ## Peran Staf
 
-- `admin`: membuka Dapur, Kasir, Antar, Kelola Menu, dan Kelola Meja.
+- `admin`: membuka Dapur, Kasir, Antar, Kelola Menu, Kelola Meja, dan Pengaturan Toko.
 - `kasir`: membuka Kasir untuk konfirmasi pembayaran tunai, mencetak struk, dan mengelola open bill per meja termasuk penutupan dengan tunai atau QRIS.
 - `pramusaji`: membuka Antar untuk menandai pesanan siap sebagai sudah diantar.
 
@@ -83,22 +85,35 @@ Isi `SUMOPOD_API_KEY` dan `SUMOPOD_WEBHOOK_SECRET` dari dashboard sandbox SumoPo
 
 Buka `/dapur` di perangkat dapur, lalu jalankan Chrome dengan opsi `--kiosk-printing` agar tiket 80mm tercetak tanpa dialog. Tanpa opsi tersebut, browser tetap menampilkan dialog cetak.
 
+### Foto Menu dan Pengaturan Toko
+
+Foto menu diunggah dari `/admin/menu` dan disimpan di disk `public` pada `storage/app/public/menu`. File disajikan dari `/storage/...`. Pastikan direktori `storage/app/public` dapat ditulis saat runtime dan ikut dipertahankan saat deploy.
+
+Nama toko, jam buka, pajak PB1, service charge, dan mode pajak diatur di `/admin/pengaturan`. Nilai default pajak dan service adalah 0. Mode `ditambah` menambahkan biaya ke total, sedangkan mode `termasuk` menandai biaya sebagai bagian dari harga menu.
+
+## Rencana Berikutnya
+
+- Promo dan voucher.
+- Loyalty pelanggan.
+- Struk digital melalui email setelah pembayaran.
+
 ## Alur Singkat
 
 ### Pelanggan
 
 1. Pelanggan memindai QR di meja dan membuka `/m/:tokenMeja`.
-2. Pelanggan memilih menu, mengubah jumlah di keranjang, lalu menekan "Kirim Pesanan & Bayar".
-3. Halaman `/pesanan/:kode` menampilkan QRIS, nominal, dan hitung mundur pembayaran.
-4. Setelah pembayaran diterima, pesanan masuk ke dapur dan statusnya dapat diikuti sampai siap.
+2. Pelanggan mencari menu, memilih kategori, membuka detail menu, memilih modifier, menulis catatan, lalu menambahkan ke keranjang.
+3. Pelanggan membuka Checkout, meninjau item, mengubah jumlah atau modifier, memilih Menu Terkait, dan mengisi nomor HP atau email bila ingin struk.
+4. Halaman `/pesanan/:kode` menampilkan ringkasan biaya yang bisa dibuka, QRIS, nominal, dan hitung mundur pembayaran.
+5. Setelah pembayaran diterima, pesanan masuk ke dapur dan statusnya dapat diikuti sampai siap.
 
 ### Staf
 
 1. Staf masuk di `/masuk`.
-2. Layar `/dapur` menampilkan pesanan baru, yang sedang diproses, dan yang siap, serta mencetak tiket sekali per pesanan.
+2. Layar `/dapur` menampilkan pesanan baru, yang sedang diproses, dan yang siap, termasuk modifier dan catatan item, serta mencetak tiket sekali per pesanan.
 3. Staf mengubah status pesanan dari Baru ke Diproses, lalu ke Siap.
-4. Kasir dapat membuka open bill per meja, menambah pesanan, lalu menutupnya dengan tunai atau QRIS. Pesanan open bill tetap masuk ke dapur dan dapat diproses sampai siap.
-5. Staf mengelola menu di `/admin/menu` dan meja beserta QR-nya di `/admin/meja`.
+4. Kasir dapat membuka open bill per meja, menambah pesanan dengan modifier, lalu menutupnya dengan tunai atau QRIS. Pesanan open bill tetap masuk ke dapur dan dapat diproses sampai siap.
+5. Staf mengelola menu, foto, dan modifier di `/admin/menu`, meja beserta QR-nya di `/admin/meja`, serta nama toko dan komponen biaya di `/admin/pengaturan`.
 
 ## Variabel Lingkungan
 
@@ -158,7 +173,7 @@ Jangan menyimpan kunci SumoPod, kata sandi, atau secret lain di repositori. Isi 
 
 - Build production dengan `cargo build --release` dan `npm run build`. Binary hasil build ada di `target/release/qr-order-meja`.
 - Letakkan binary bersama direktori `public/`, `resources/views/`, dan `storage/` di server. Jalankan binary dari direktori aplikasi, atau set `APP_BASE_PATH` ke direktori tersebut.
-- Gunakan server yang selalu hidup dan punya disk persisten. SQLite dan data aplikasi berada di `storage/app/database.sqlite`; hosting yang menghapus disk saat deploy atau mematikan proses saat idle tidak cocok.
+- Gunakan server yang selalu hidup dan punya disk persisten. SQLite dan data aplikasi berada di `storage/app/database.sqlite`; foto menu berada di `storage/app/public/menu`. Hosting yang menghapus disk saat deploy atau mematikan proses saat idle tidak cocok.
 - Jalankan satu instance server untuk satu file SQLite, atau pastikan hanya satu proses yang menjadi penulis database. Cadangkan file database secara berkala ke penyimpanan terpisah.
 - Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang berbeda dari lokal, dan `APP_URL` ke alamat HTTPS publik.
 - Isi `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, `SUMOPOD_WEBHOOK_SECRET`, dan `QRIS_EXPIRY_MINUTES` dengan nilai production. Daftarkan URL webhook ke `https://domain-anda/api/sumopod/notifikasi` di dashboard SumoPod.

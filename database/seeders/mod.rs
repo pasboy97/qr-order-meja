@@ -136,6 +136,7 @@ pub async fn database() -> laravel::Result<()> {
     seed_pramusaji(now).await?;
     seed_meja(now).await?;
     seed_menu(now).await?;
+    seed_modifier().await?;
 
     Ok(())
 }
@@ -220,6 +221,98 @@ async fn seed_menu(now: i64) -> laravel::Result<()> {
              WHERE NOT EXISTS (SELECT 1 FROM menu WHERE nama = {nama})"
         )
         .insert()
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn seed_modifier_group(
+    menu_id: i64,
+    nama: &str,
+    wajib: bool,
+    maks_pilih: i64,
+    urutan: i64,
+    options: &[(&str, i64)],
+) -> laravel::Result<()> {
+    let wajib = if wajib { 1 } else { 0 };
+
+    db::query!(
+        "INSERT INTO grup_modifier (menu_id, nama, wajib, maks_pilih, urutan)
+         SELECT {menu_id}, {nama}, {wajib}, {maks_pilih}, {urutan}
+         WHERE NOT EXISTS (
+             SELECT 1 FROM grup_modifier WHERE menu_id = {menu_id} AND nama = {nama}
+         )"
+    )
+    .insert()
+    .await?;
+
+    let row = db::query!("SELECT id FROM grup_modifier WHERE menu_id = {menu_id} AND nama = {nama}")
+        .select_one()
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Grup modifier gagal dibuat."))?;
+    let grup_id: i64 = row.try_get("id")?;
+
+    for (index, &(nama_opsi, harga_tambahan)) in options.iter().enumerate() {
+        let opsi_urutan = urutan + index as i64;
+
+        db::query!(
+            "INSERT INTO opsi_modifier (grup_id, nama, harga_tambahan, urutan)
+             SELECT {grup_id}, {nama_opsi}, {harga_tambahan}, {opsi_urutan}
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM opsi_modifier WHERE grup_id = {grup_id} AND nama = {nama_opsi}
+             )"
+        )
+        .insert()
+        .await?;
+    }
+
+    Ok(())
+}
+
+async fn seed_modifier() -> laravel::Result<()> {
+    let kopi = db::query!("SELECT id FROM menu WHERE nama = 'Kopi Susu Gula Aren'")
+        .select_one()
+        .await?;
+    let nasi = db::query!("SELECT id FROM menu WHERE nama = 'Nasi Goreng Kampung'")
+        .select_one()
+        .await?;
+
+    if let Some(kopi) = kopi {
+        let menu_id: i64 = kopi.try_get("id")?;
+
+        seed_modifier_group(menu_id, "Level Gula", true, 1, 1, &[("Less Sweet", 0), ("Normal", 0)]).await?;
+        seed_modifier_group(
+            menu_id,
+            "Tambahan",
+            false,
+            2,
+            2,
+            &[("Extra Shot", 12_000), ("Oatmilk", 7_000)],
+        )
+        .await?;
+    }
+
+    if let Some(nasi) = nasi {
+        let menu_id: i64 = nasi.try_get("id")?;
+
+        seed_modifier_group(
+            menu_id,
+            "Level Pedas",
+            true,
+            1,
+            1,
+            &[("Tidak Pedas", 0), ("Sedang", 0), ("Pedas", 0)],
+        )
+        .await?;
+        seed_modifier_group(
+            menu_id,
+            "Tambahan",
+            false,
+            2,
+            2,
+            &[("Telur Mata Sapi", 8_000), ("Ayam Suwir", 10_000)],
+        )
         .await?;
     }
 

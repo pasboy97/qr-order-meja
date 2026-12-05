@@ -19,11 +19,30 @@ struct KasirOrderRow {
     payment_status: Option<String>,
 }
 
+#[derive(db::FromRow)]
+struct KasirItemRow {
+    id: i64,
+    name: String,
+    price: i64,
+    quantity: i64,
+    catatan: Option<String>,
+}
+
 #[derive(db::FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct KasirModifier {
+    nama_grup: String,
+    nama_opsi: String,
+    harga_tambahan: i64,
+}
+
+#[derive(Serialize)]
 struct KasirItem {
     name: String,
     price: i64,
     quantity: i64,
+    catatan: Option<String>,
+    modifiers: Vec<KasirModifier>,
 }
 
 #[derive(Serialize)]
@@ -69,14 +88,35 @@ async fn kasir_orders() -> laravel::Result<Vec<KasirOrder>> {
 
     for row in rows {
         let pesanan_id = row.id;
-        let items = db::query!(
-            "SELECT nama_menu AS name, harga AS price, jumlah AS quantity
+        let item_rows = db::query!(
+            "SELECT id, nama_menu AS name, harga AS price, jumlah AS quantity, catatan
              FROM item_pesanan
              WHERE pesanan_id = {pesanan_id}
              ORDER BY id"
         )
-        .select_as::<KasirItem>()
+        .select_as::<KasirItemRow>()
         .await?;
+        let mut items = Vec::with_capacity(item_rows.len());
+
+        for item in item_rows {
+            let item_id = item.id;
+            let modifiers = db::query!(
+                "SELECT nama_grup, nama_opsi, harga_tambahan
+                 FROM item_pesanan_modifier
+                 WHERE item_pesanan_id = {item_id}
+                 ORDER BY id"
+            )
+            .select_as::<KasirModifier>()
+            .await?;
+
+            items.push(KasirItem {
+                name: item.name,
+                price: item.price,
+                quantity: item.quantity,
+                catatan: item.catatan,
+                modifiers,
+            });
+        }
 
         orders.push(KasirOrder {
             id: row.id,

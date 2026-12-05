@@ -56,7 +56,7 @@ export async function apiRequest<T>(url: string, options: RequestInit): Promise<
         headers.set('X-CSRF-TOKEN', csrf);
     }
 
-    if (options.body !== undefined) {
+    if (options.body !== undefined && !(options.body instanceof FormData)) {
         headers.set('Content-Type', 'application/json');
     }
 

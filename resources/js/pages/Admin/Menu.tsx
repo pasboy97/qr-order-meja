@@ -1,7 +1,9 @@
-import { ImageOff, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ImageOff, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { ModifierManager } from '../../components/admin/ModifierManager';
+import type { AdminModifierGroup } from '../../components/admin/ModifierManager';
 import { PageHeader } from '../../components/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -16,12 +18,15 @@ interface MenuItem {
     deskripsi: string | null;
     kategori: string;
     harga: number;
+    foto: string | null;
+    fotoUrl: string | null;
     gambarUrl: string | null;
     tersedia: boolean;
 }
 
 interface Props {
     menu: MenuItem[];
+    modifierGroups: AdminModifierGroup[];
 }
 
 interface FormValues {
@@ -29,11 +34,10 @@ interface FormValues {
     kategori: string;
     harga: string;
     deskripsi: string;
-    gambarUrl: string;
     tersedia: boolean;
 }
 
-type FormErrors = Partial<Record<'nama' | 'kategori' | 'harga' | 'gambarUrl', string>>;
+type FormErrors = Partial<Record<'nama' | 'kategori' | 'harga', string>>;
 
 const kategoriOptions = ['Makanan', 'Camilan', 'Minuman'];
 
@@ -42,19 +46,8 @@ const emptyForm: FormValues = {
     kategori: kategoriOptions[0] ?? 'Makanan',
     harga: '',
     deskripsi: '',
-    gambarUrl: '',
     tersedia: true,
 };
-
-function isHttpUrl(value: string) {
-    try {
-        const url = new URL(value);
-
-        return url.protocol === 'http:' || url.protocol === 'https:';
-    } catch {
-        return false;
-    }
-}
 
 function validate(values: FormValues): FormErrors {
     const errors: FormErrors = {};
@@ -70,10 +63,6 @@ function validate(values: FormValues): FormErrors {
 
     if (!values.harga.trim() || !Number.isInteger(harga) || harga <= 0) {
         errors.harga = 'Harga harus bilangan bulat lebih dari 0.';
-    }
-
-    if (values.gambarUrl.trim() && !isHttpUrl(values.gambarUrl.trim())) {
-        errors.gambarUrl = 'URL foto harus diawali http:// atau https://.';
     }
 
     return errors;
@@ -121,8 +110,9 @@ function ToggleTersedia({ checked, onChange, label, showLabel = true, disabled =
     );
 }
 
-export default function Index({ menu }: Props) {
+export default function Index({ menu, modifierGroups: initialModifierGroups }: Props) {
     const [items, setItems] = useState(menu);
+    const [modifierGroups, setModifierGroups] = useState(initialModifierGroups);
     const [formOpen, setFormOpen] = useState(false);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [values, setValues] = useState<FormValues>(emptyForm);
@@ -133,9 +123,25 @@ export default function Index({ menu }: Props) {
     const [saving, setSaving] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [togglingId, setTogglingId] = useState<number | null>(null);
+    const [photoFile, setPhotoFile] = useState<File | null>(null);
+    const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+    const [existingPhotoUrl, setExistingPhotoUrl] = useState<string | null>(null);
 
     const availableCount = items.filter((item) => item.tersedia).length;
-    const previewUrl = isHttpUrl(values.gambarUrl.trim()) ? values.gambarUrl.trim() : null;
+    const previewUrl = photoPreview ?? existingPhotoUrl;
+    const editingGroups = editingId === null ? [] : modifierGroups.filter((group) => group.menuId === editingId);
+
+    useEffect(() => {
+        if (!photoFile) {
+            setPhotoPreview(null);
+            return;
+        }
+
+        const url = URL.createObjectURL(photoFile);
+        setPhotoPreview(url);
+
+        return () => URL.revokeObjectURL(url);
+    }, [photoFile]);
 
     useEffect(() => {
         if (!deleteTarget) {
@@ -163,6 +169,8 @@ export default function Index({ menu }: Props) {
         setValues(emptyForm);
         setErrors({});
         setRequestError(null);
+        setPhotoFile(null);
+        setExistingPhotoUrl(null);
     }
 
     function openCreate() {
@@ -170,6 +178,8 @@ export default function Index({ menu }: Props) {
         setValues(emptyForm);
         setErrors({});
         setRequestError(null);
+        setPhotoFile(null);
+        setExistingPhotoUrl(null);
         setFormOpen(true);
         revealForm();
     }
@@ -181,11 +191,12 @@ export default function Index({ menu }: Props) {
             kategori: item.kategori,
             harga: String(item.harga),
             deskripsi: item.deskripsi ?? '',
-            gambarUrl: item.gambarUrl ?? '',
             tersedia: item.tersedia,
         });
         setErrors({});
         setRequestError(null);
+        setPhotoFile(null);
+        setExistingPhotoUrl(item.fotoUrl ?? item.gambarUrl);
         setFormOpen(true);
         revealForm();
     }
@@ -231,35 +242,48 @@ export default function Index({ menu }: Props) {
         const nama = values.nama.trim();
         const harga = Number(values.harga);
         const deskripsi = values.deskripsi.trim();
-        const gambarUrl = values.gambarUrl.trim();
         const payload = {
             nama,
             kategori: values.kategori,
             harga,
             deskripsi: deskripsi || null,
-            gambar_url: gambarUrl || null,
             tersedia: values.tersedia,
         };
 
         setSaving(true);
 
         try {
+            let saved: MenuItem;
+
             if (editingId === null) {
-                const created = await apiRequest<MenuItem>('/api/admin/menu', {
+                saved = await apiRequest<MenuItem>('/api/admin/menu', {
                     method: 'POST',
                     body: JSON.stringify(payload),
                 });
-
-                setItems((current) => [...current, created]);
-                setNotice(`${created.nama} ditambahkan ke daftar menu.`);
+                setNotice(`${saved.nama} ditambahkan ke daftar menu.`);
             } else {
-                const updated = await apiRequest<MenuItem>(`/api/admin/menu/${editingId}`, {
+                saved = await apiRequest<MenuItem>(`/api/admin/menu/${editingId}`, {
                     method: 'PATCH',
                     body: JSON.stringify(payload),
                 });
+                setNotice(`Perubahan ${saved.nama} disimpan.`);
+            }
 
-                setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-                setNotice(`Perubahan ${updated.nama} disimpan.`);
+            setItems((current) => {
+                const exists = current.some((item) => item.id === saved.id);
+
+                return exists ? current.map((item) => (item.id === saved.id ? saved : item)) : [...current, saved];
+            });
+
+            if (photoFile) {
+                const form = new FormData();
+                form.append('foto', photoFile);
+                saved = await apiRequest<MenuItem>(`/api/admin/menu/${saved.id}/foto`, {
+                    method: 'POST',
+                    body: form,
+                });
+                setItems((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+                setNotice(`Foto ${saved.nama} disimpan.`);
             }
 
             closeForm();
@@ -269,7 +293,6 @@ export default function Index({ menu }: Props) {
                     nama: error.fieldError('nama'),
                     kategori: error.fieldError('kategori'),
                     harga: error.fieldError('harga'),
-                    gambarUrl: error.fieldError('gambar_url'),
                 });
             }
 
@@ -293,6 +316,7 @@ export default function Index({ menu }: Props) {
             await apiRequest<void>(`/api/admin/menu/${target.id}`, { method: 'DELETE' });
 
             setItems((current) => current.filter((item) => item.id !== target.id));
+            setModifierGroups((current) => current.filter((group) => group.menuId !== target.id));
 
             if (editingId === target.id) {
                 closeForm();
@@ -402,9 +426,9 @@ export default function Index({ menu }: Props) {
                                             <tr key={item.id}>
                                                 <td className="px-5 py-3">
                                                     <div className="flex items-center gap-3">
-                                                        {item.gambarUrl ? (
+                                                        {(item.fotoUrl ?? item.gambarUrl) ? (
                                                             <img
-                                                                src={item.gambarUrl}
+                                                                src={item.fotoUrl ?? item.gambarUrl ?? ''}
                                                                 alt={item.nama}
                                                                 loading="lazy"
                                                                 className="size-11 shrink-0 rounded-button object-cover"
@@ -564,17 +588,23 @@ export default function Index({ menu }: Props) {
                                     </p>
                                 </div>
 
-                                <Input
-                                    label="URL foto"
-                                    type="url"
-                                    value={values.gambarUrl}
-                                    onChange={(event) =>
-                                        setValues((current) => ({ ...current, gambarUrl: event.target.value }))
-                                    }
-                                    error={errors.gambarUrl}
-                                    placeholder="https://contoh.com/foto-menu.jpg"
-                                    hint="Opsional. Kosongkan bila foto belum tersedia."
-                                />
+                                <div className="space-y-1.5">
+                                    <label htmlFor="foto-menu" className="block text-sm font-semibold text-ink">
+                                        Foto menu
+                                    </label>
+                                    <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-button border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50 focus-within:ring-2 focus-within:ring-primary-600/20">
+                                        <Upload className="size-4" aria-hidden />
+                                        Pilih gambar
+                                        <input
+                                            id="foto-menu"
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp,image/gif,image/bmp"
+                                            onChange={(event) => setPhotoFile(event.target.files?.[0] ?? null)}
+                                            className="sr-only"
+                                        />
+                                    </label>
+                                    <p className="text-sm text-muted">JPG, PNG, WebP, GIF, atau BMP. Maksimal 4 MB.</p>
+                                </div>
 
                                 <div className="overflow-hidden rounded-button border border-line bg-canvas">
                                     {previewUrl ? (
@@ -615,6 +645,19 @@ export default function Index({ menu }: Props) {
                                     </Button>
                                 </div>
                             </form>
+
+                            {editingId !== null && (
+                                <ModifierManager
+                                    menuId={editingId}
+                                    groups={editingGroups}
+                                    onChange={(next) =>
+                                        setModifierGroups((current) => [
+                                            ...current.filter((group) => group.menuId !== editingId),
+                                            ...next,
+                                        ])
+                                    }
+                                />
+                            )}
                         </CardContent>
                     </Card>
                 )}

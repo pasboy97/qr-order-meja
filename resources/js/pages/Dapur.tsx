@@ -16,10 +16,18 @@ interface Props {
 
 type KitchenStatus = 'open_bill' | 'dibayar' | 'diproses' | 'siap';
 
+interface OrderModifier {
+    namaGrup: string;
+    namaOpsi: string;
+    hargaTambahan: number;
+}
+
 interface OrderItem {
     name: string;
     price: number;
     quantity: number;
+    catatan: string | null;
+    modifiers: OrderModifier[];
 }
 
 interface KitchenOrder {
@@ -75,6 +83,12 @@ const nextStatus: Partial<Record<KitchenStatus, KitchenStatus>> = {
     diproses: 'siap',
 };
 
+function modifierLabel(modifier: OrderModifier): string {
+    return modifier.hargaTambahan > 0
+        ? `${modifier.namaOpsi} (+${formatRupiah(modifier.hargaTambahan)})`
+        : modifier.namaOpsi;
+}
+
 function ConnectionBadge({ online }: { online: boolean }) {
     return (
         <span
@@ -121,12 +135,22 @@ function KitchenOrderCard({ order, highlighted, advancing, onAdvance, onPrint }:
             </div>
 
             <div className="space-y-2 px-4 py-3">
-                <ul className="space-y-1 text-sm">
-                    {order.items.map((item) => (
-                        <li key={item.name} className="flex justify-between gap-3">
-                            <span className="text-ink">
-                                <span className="font-semibold text-primary-700">{item.quantity}x</span> {item.name}
-                            </span>
+                <ul className="space-y-2 text-sm">
+                    {order.items.map((item, index) => (
+                        <li key={`${item.name}-${index}`} className="space-y-0.5">
+                            <div className="flex justify-between gap-3">
+                                <span className="text-ink">
+                                    <span className="font-semibold text-primary-700">{item.quantity}x</span> {item.name}
+                                </span>
+                            </div>
+                            {item.modifiers.length > 0 && (
+                                <p className="pl-5 text-xs font-medium text-primary-700">
+                                    {item.modifiers.map(modifierLabel).join(', ')}
+                                </p>
+                            )}
+                            {item.catatan && (
+                                <p className="pl-5 text-xs text-warning-strong">Catatan: {item.catatan}</p>
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -239,10 +263,16 @@ function PrintTicket({ order, restaurantName }: { order: KitchenOrder; restauran
             </div>
 
             <ul className="print-ticket-items">
-                {order.items.map((item) => (
-                    <li key={item.name}>
+                {order.items.map((item, index) => (
+                    <li key={`${item.name}-${index}`}>
                         <span>
                             {item.quantity}x {item.name}
+                            {item.modifiers.length > 0 && (
+                                <span className="print-ticket-modifier">
+                                    {item.modifiers.map(modifierLabel).join(', ')}
+                                </span>
+                            )}
+                            {item.catatan && <span className="print-ticket-modifier">Catatan: {item.catatan}</span>}
                         </span>
                         <span>{formatRupiah(item.price * item.quantity)}</span>
                     </li>

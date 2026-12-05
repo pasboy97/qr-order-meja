@@ -1,4 +1,4 @@
-import { AlertTriangle, Bell, CheckCircle2, Clock, CookingPot, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle2, Clock, CookingPot, Mail, Phone, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { PageHeader } from '../../components/PageHeader';
@@ -9,11 +9,19 @@ import type { OrderStatus } from '../../components/ui/StatusBadge';
 import { cn } from '../../components/ui/cn';
 import { formatRupiah } from '../../lib/format';
 
+interface OrderModifier {
+    namaGrup: string;
+    namaOpsi: string;
+    hargaTambahan: number;
+}
+
 interface OrderItem {
     id: number;
     nama: string;
     harga: number;
     jumlah: number;
+    catatan: string | null;
+    modifiers: OrderModifier[];
 }
 
 function formatCountdown(seconds: number): string {
@@ -151,7 +159,15 @@ interface Props {
     tableName: string;
     orderCode: string;
     status: OrderStatus;
+    subtotal: number;
+    pajak: number;
+    service: number;
     total: number;
+    pajakPersen: number;
+    servicePersen: number;
+    modePajak: 'ditambah' | 'termasuk';
+    pelangganHp: string | null;
+    pelangganEmail: string | null;
     expiresAt: number;
     items: OrderItem[];
     paymentStatus: string | null;
@@ -161,11 +177,25 @@ interface Props {
     qrSvg: string | null;
 }
 
+function modifierLabel(modifier: OrderModifier): string {
+    return modifier.hargaTambahan > 0
+        ? `${modifier.namaOpsi} (+${formatRupiah(modifier.hargaTambahan)})`
+        : modifier.namaOpsi;
+}
+
 export default function Show({
     tableName,
     orderCode,
     status: initialStatus,
+    subtotal,
+    pajak,
+    service,
     total,
+    pajakPersen,
+    servicePersen,
+    modePajak,
+    pelangganHp,
+    pelangganEmail,
     expiresAt,
     items,
     paymentStatus,
@@ -294,28 +324,91 @@ export default function Show({
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Rincian pesanan</CardTitle>
-                    <CardDescription>
-                        Kode {orderCode}, {tableName}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                    {items.map((item) => (
-                        <div key={item.id} className="flex items-center justify-between gap-4 text-sm">
-                            <span className="text-muted">
-                                {item.jumlah} x {item.nama}
-                            </span>
-                            <span className="font-semibold text-ink">{formatRupiah(item.harga * item.jumlah)}</span>
-                        </div>
-                    ))}
-                    <div className="flex items-center justify-between border-t border-line pt-3">
-                        <span className="font-semibold text-ink">Subtotal pesanan</span>
-                        <span className="font-bold text-primary-700">{formatRupiah(total)}</span>
+            <details className="group overflow-hidden rounded-card border border-line bg-surface shadow-card" open>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset">
+                    <div>
+                        <p className="font-bold text-ink">Rincian pesanan</p>
+                        <p className="text-sm text-muted">
+                            Kode {orderCode}, {tableName}
+                        </p>
                     </div>
-                </CardContent>
-            </Card>
+                    <p className="text-lg font-bold text-primary-700">{formatRupiah(total)}</p>
+                </summary>
+
+                <div className="space-y-4 border-t border-line px-5 py-4">
+                    <div className="space-y-3">
+                        {items.map((item) => (
+                            <div
+                                key={item.id}
+                                className="space-y-1 border-b border-line pb-3 last:border-b-0 last:pb-0"
+                            >
+                                <div className="flex items-start justify-between gap-4 text-sm">
+                                    <div className="min-w-0">
+                                        <p className="font-semibold text-ink">
+                                            <span className="text-primary-700">{item.jumlah}x</span> {item.nama}
+                                        </p>
+                                        {item.modifiers.length > 0 && (
+                                            <p className="text-xs text-muted">
+                                                {item.modifiers.map(modifierLabel).join(', ')}
+                                            </p>
+                                        )}
+                                        {item.catatan && <p className="text-xs text-muted">Catatan: {item.catatan}</p>}
+                                    </div>
+                                    <span className="shrink-0 font-semibold text-ink">
+                                        {formatRupiah(item.harga * item.jumlah)}
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <dl className="space-y-1.5 border-t border-line pt-3 text-sm">
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-muted">Subtotal</dt>
+                            <dd className="font-semibold text-ink">{formatRupiah(subtotal)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-muted">
+                                Pajak PB1 ({pajakPersen}%){modePajak === 'termasuk' && ' termasuk'}
+                            </dt>
+                            <dd className="font-semibold text-ink">{formatRupiah(pajak)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                            <dt className="text-muted">
+                                Service charge ({servicePersen}%){modePajak === 'termasuk' && ' termasuk'}
+                            </dt>
+                            <dd className="font-semibold text-ink">{formatRupiah(service)}</dd>
+                        </div>
+                        <div className="flex justify-between gap-3 border-t border-line pt-2 text-base">
+                            <dt className="font-bold text-ink">Total</dt>
+                            <dd className="font-bold text-primary-700">{formatRupiah(total)}</dd>
+                        </div>
+                    </dl>
+                </div>
+            </details>
+
+            {(pelangganHp || pelangganEmail) && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Info pelanggan</CardTitle>
+                        <CardDescription>Disimpan untuk keperluan struk dan komunikasi pesanan.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2 text-sm">
+                        {pelangganHp && (
+                            <p className="flex items-center gap-2 text-ink">
+                                <Phone className="size-4 text-muted" aria-hidden />
+                                {pelangganHp}
+                            </p>
+                        )}
+                        {pelangganEmail && (
+                            <p className="flex items-center gap-2 text-ink">
+                                <Mail className="size-4 text-muted" aria-hidden />
+                                {pelangganEmail}
+                            </p>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
         </div>
     );
 }

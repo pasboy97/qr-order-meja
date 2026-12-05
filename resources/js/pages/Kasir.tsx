@@ -16,10 +16,18 @@ interface Props {
     restaurantName: string;
 }
 
+interface KasirModifier {
+    namaGrup: string;
+    namaOpsi: string;
+    hargaTambahan: number;
+}
+
 interface KasirItem {
     name: string;
     price: number;
     quantity: number;
+    catatan: string | null;
+    modifiers: KasirModifier[];
 }
 
 interface KasirOrder {
@@ -52,6 +60,12 @@ function paymentLabel(order: KasirOrder): string {
     }
 }
 
+function modifierLabel(modifier: KasirModifier): string {
+    return modifier.hargaTambahan > 0
+        ? `${modifier.namaOpsi} (+${formatRupiah(modifier.hargaTambahan)})`
+        : modifier.namaOpsi;
+}
+
 function PrintReceipt({ order, restaurantName }: { order: KasirOrder; restaurantName: string }) {
     return (
         <article className="print-ticket" aria-hidden="true">
@@ -80,10 +94,16 @@ function PrintReceipt({ order, restaurantName }: { order: KasirOrder; restaurant
             </div>
 
             <ul className="print-ticket-items">
-                {order.items.map((item) => (
-                    <li key={item.name}>
+                {order.items.map((item, index) => (
+                    <li key={`${item.name}-${index}`}>
                         <span>
                             {item.quantity}x {item.name}
+                            {item.modifiers.length > 0 && (
+                                <span className="print-ticket-modifier">
+                                    {item.modifiers.map(modifierLabel).join(', ')}
+                                </span>
+                            )}
+                            {item.catatan && <span className="print-ticket-modifier">Catatan: {item.catatan}</span>}
                         </span>
                         <span>{formatRupiah(item.price * item.quantity)}</span>
                     </li>
@@ -221,15 +241,29 @@ export default function Kasir({ restaurantName }: Props) {
 
                             <CardContent className="space-y-3">
                                 <ul className="space-y-1 text-sm">
-                                    {order.items.map((item) => (
-                                        <li key={item.name} className="flex justify-between gap-3">
-                                            <span className="text-ink">
-                                                <span className="font-semibold text-primary-700">{item.quantity}x</span>{' '}
-                                                {item.name}
-                                            </span>
-                                            <span className="text-muted">
-                                                {formatRupiah(item.price * item.quantity)}
-                                            </span>
+                                    {order.items.map((item, index) => (
+                                        <li key={`${item.name}-${index}`} className="space-y-0.5">
+                                            <div className="flex justify-between gap-3">
+                                                <span className="text-ink">
+                                                    <span className="font-semibold text-primary-700">
+                                                        {item.quantity}x
+                                                    </span>{' '}
+                                                    {item.name}
+                                                </span>
+                                                <span className="text-muted">
+                                                    {formatRupiah(item.price * item.quantity)}
+                                                </span>
+                                            </div>
+                                            {item.modifiers.length > 0 && (
+                                                <p className="pl-5 text-xs font-medium text-primary-700">
+                                                    {item.modifiers.map(modifierLabel).join(', ')}
+                                                </p>
+                                            )}
+                                            {item.catatan && (
+                                                <p className="pl-5 text-xs text-warning-strong">
+                                                    Catatan: {item.catatan}
+                                                </p>
+                                            )}
                                         </li>
                                     ))}
                                 </ul>

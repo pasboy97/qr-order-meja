@@ -11,8 +11,9 @@ use laravel::time::ToSpan;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::actions::order_items::{OrderLine, generate_order_code, insert_items, resolve_items, validate_lines};
+use crate::actions::orders::{self, OrderDraft};
 use crate::config::SumoPod;
+use crate::models::Pengaturan;
 use crate::services::sumopod::{self, CreatedPayment};
 use crate::support::qr;
 
@@ -22,7 +23,11 @@ const PING_INTERVAL: Duration = Duration::from_secs(25);
 #[serde(rename_all = "camelCase")]
 struct NewOrder {
     token_meja: String,
-    items: Vec<OrderLine>,
+    items: Vec<crate::actions::order_items::OrderLine>,
+    #[serde(default)]
+    pelanggan_hp: Option<String>,
+    #[serde(default)]
+    pelanggan_email: Option<String>,
 }
 
 #[derive(db::FromRow)]
@@ -35,18 +40,45 @@ struct OrderRow {
     id: i64,
     kode: String,
     status: String,
+    subtotal: i64,
+    pajak: i64,
+    service: i64,
     total: i64,
+    pajak_persen: i64,
+    service_persen: i64,
+    mode_pajak: String,
+    pelanggan_hp: Option<String>,
+    pelanggan_email: Option<String>,
     dibuat_pada: i64,
     meja_nama: String,
 }
 
 #[derive(db::FromRow, Serialize)]
 #[serde(rename_all = "camelCase")]
+struct OrderModifier {
+    nama_grup: String,
+    nama_opsi: String,
+    harga_tambahan: i64,
+}
+
+#[derive(db::FromRow)]
+struct OrderItemRow {
+    id: i64,
+    nama: String,
+    harga: i64,
+    jumlah: i64,
+    catatan: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct OrderItem {
     id: i64,
     nama: String,
     harga: i64,
     jumlah: i64,
+    catatan: Option<String>,
+    modifiers: Vec<OrderModifier>,
 }
 
 #[derive(db::FromRow)]
@@ -126,7 +158,10 @@ pub async fn show(Params(kode): Params<String>) -> laravel::Result<Page> {
 
     let kode_ref = kode.as_str();
     let order = db::query!(
-        "SELECT p.id, p.kode, p.status, p.total, p.dibuat_pada, m.nama AS meja_nama
+        "SELECT p.id, p.kode, p.status,
+                CASE WHEN p.subtotal > 0 THEN p.subtotal ELSE p.total END AS subtotal,
+                p.pajak, p.service, p.total, p.pajak_persen, p.service_persen, p.mode_pajak,
+                p.pelanggan_hp, p.pelanggan_email, p.dibuat_pada, m.nama AS meja_nama
          FROM pesanan p
          JOIN meja m ON m.id = p.meja_id
          WHERE p.kode = {kode_ref}"
@@ -136,14 +171,37 @@ pub async fn show(Params(kode): Params<String>) -> laravel::Result<Page> {
     .ok_or_else(|| laravel::abort(404))?;
 
     let pesanan_id = order.id;
-    let items = db::query!(
-        "SELECT id, nama_menu AS nama, harga, jumlah
+    let item_rows = db::query!(
+        "SELECT id, nama_menu AS nama, harga, jumlah, catatan
          FROM item_pesanan
          WHERE pesanan_id = {pesanan_id}
          ORDER BY id"
     )
-    .select_as::<OrderItem>()
+    .select_as::<OrderItemRow>()
     .await?;
+
+    let mut items = Vec::with_capacity(item_rows.len());
+
+    for row in item_rows {
+        let item_id = row.id;
+        let modifiers = db::query!(
+            "SELECT nama_grup, nama_opsi, harga_tambahan
+             FROM item_pesanan_modifier
+             WHERE item_pesanan_id = {item_id}
+             ORDER BY id"
+        )
+        .select_as::<OrderModifier>()
+        .await?;
+
+        items.push(OrderItem {
+            id: row.id,
+            nama: row.nama,
+            harga: row.harga,
+            jumlah: row.jumlah,
+            catatan: row.catatan,
+            modifiers,
+        });
+    }
 
     let payment = db::query!(
         "SELECT qr_url, payment_link_url, amount_gross, fee, status_sumopod, kedaluwarsa_pada
@@ -193,7 +251,15 @@ pub async fn show(Params(kode): Params<String>) -> laravel::Result<Page> {
             tableName => order.meja_nama,
             orderCode => order.kode,
             status => order.status,
+            subtotal => order.subtotal,
+            pajak => order.pajak,
+            service => order.service,
             total => order.total,
+            pajakPersen => order.pajak_persen,
+            servicePersen => order.service_persen,
+            modePajak => order.mode_pajak,
+            pelangganHp => order.pelanggan_hp,
+            pelangganEmail => order.pelanggan_email,
             expiresAt => expires_at,
             items => items,
             paymentStatus => payment_status,
@@ -252,9 +318,37 @@ pub async fn stream(Params(kode): Params<String>) -> laravel::Result<EventStream
     }))
 }
 
+fn normalisasi_kontak(value: Option<&str>) -> Option<String> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn validasi_kontak(hp: Option<&str>, email: Option<&str>) -> laravel::Result<()> {
+    if hp.is_some_and(|hp| hp.chars().count() > 30) {
+        return Err(invalid_order("Nomor HP maksimal 30 karakter."));
+    }
+
+    if let Some(email) = email
+        && (email.chars().count() > 255
+            || !email.contains('@')
+            || email.starts_with('@')
+            || email.ends_with('@')
+            || email.chars().any(char::is_whitespace))
+    {
+        return Err(invalid_order("Email tidak valid. Periksa kembali alamat email Anda."));
+    }
+
+    Ok(())
+}
+
 pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
     let input: NewOrder = request.parse()?;
-    validate_lines(&input.items)?;
+    let pelanggan_hp = normalisasi_kontak(input.pelanggan_hp.as_deref());
+    let pelanggan_email = normalisasi_kontak(input.pelanggan_email.as_deref());
+    validasi_kontak(pelanggan_hp.as_deref(), pelanggan_email.as_deref())?;
+    let pengaturan = Pengaturan::current().await?;
 
     let now = laravel::now();
     let now_seconds = now.timestamp().as_second();
@@ -277,23 +371,24 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
         .await?
         .ok_or_else(|| invalid_order("Meja tidak ditemukan. Minta bantuan staf."))?;
 
-        let (resolved, total) = resolve_items(tx, &input.items).await?;
-        let kode = generate_order_code(tx, &date).await?;
-
-        let meja_id = meja.id;
-        let kode_db = kode.as_str();
-        let pesanan_id = db::query!(
+        let (pesanan_id, kode, biaya) = orders::create(
             tx,
-            "INSERT INTO pesanan (kode, meja_id, status, total, dibuat_pada)
-             VALUES ({kode_db}, {meja_id}, 'menunggu_pembayaran', {total}, {now_seconds})
-             RETURNING id"
+            OrderDraft {
+                meja_id: meja.id,
+                bill_id: None,
+                status: "menunggu_pembayaran",
+                items: &input.items,
+                pengaturan: &pengaturan,
+                pelanggan_hp: pelanggan_hp.as_deref(),
+                pelanggan_email: pelanggan_email.as_deref(),
+            },
+            now_seconds,
+            &date,
         )
-        .insert_returning_id()
-        .await?
-        .ok_or_else(|| laravel::Error::msg("ID pesanan tidak diterima dari database."))?;
+        .await?;
 
-        insert_items(tx, pesanan_id, resolved).await?;
-
+        let total = biaya.total;
+        let kode_db = kode.as_str();
         let placeholder_id = kode_db;
         let empty_qr = "";
 
