@@ -24,12 +24,19 @@ fn create_with_webhook() -> Application {
 
 async fn login_as_admin(app: &Application) -> laravel::Result<laravel::testing::TestResponse> {
     let staf = Staf::factory().create().await?;
-
-    Ok(app
+    let response = app
         .post("/api/masuk")
         .from("/masuk")
         .form([("email", staf.email.as_str()), ("password", "password")])
-        .await)
+        .await;
+
+    app.post("/api/kasir/shift")
+        .with_cookies_from(&response)
+        .json(json!({ "uangAwal": 100_000 }))
+        .await
+        .assert_ok();
+
+    Ok(response)
 }
 
 async fn seed_meja(nama: &str) -> laravel::Result<i64> {

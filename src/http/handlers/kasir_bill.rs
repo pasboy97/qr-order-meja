@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::http::Created;
 use laravel::prelude::*;
@@ -8,9 +9,10 @@ use crate::actions::cash::record_cash_payment;
 use crate::actions::menu_catalog::{MenuView, menu_catalog};
 use crate::actions::order_items::OrderLine;
 use crate::actions::orders::{self, OrderDraft};
+use crate::actions::shift;
 use crate::actions::sumopod_settings;
 use crate::config::SumoPod;
-use crate::models::Pengaturan;
+use crate::models::{Pengaturan, Staf};
 use crate::services::sumopod;
 use crate::support::qr;
 
@@ -432,8 +434,13 @@ pub async fn add(Params(meja_id): Params<i64>, Valid(input): Valid<AddBillOrder>
     Ok(Json(load_bill(bill_id).await?))
 }
 
-pub async fn close(Params(meja_id): Params<i64>, Valid(input): Valid<CloseBill>) -> laravel::Result<Json<Value>> {
+pub async fn close(
+    staf: Authenticated<Staf>,
+    Params(meja_id): Params<i64>,
+    Valid(input): Valid<CloseBill>,
+) -> laravel::Result<Json<Value>> {
     let metode = input.metode.to_ascii_lowercase();
+    let kasir_id = staf.id;
     let bill = db::query!("SELECT id, kode FROM bill WHERE meja_id = {meja_id} AND status = 'open'")
         .select_one_as::<OpenBillRow>()
         .await?
@@ -453,6 +460,8 @@ pub async fn close(Params(meja_id): Params<i64>, Valid(input): Valid<CloseBill>)
 
     if metode == "tunai" {
         db::transaction(async |tx| {
+            shift::require_active(tx, kasir_id).await?;
+
             db::query!(
                 tx,
                 "UPDATE pesanan
@@ -464,7 +473,7 @@ pub async fn close(Params(meja_id): Params<i64>, Valid(input): Valid<CloseBill>)
             .await?;
 
             for order in &orders {
-                record_cash_payment(tx, order.id, Some(bill_id), &order.kode, order.total, now).await?;
+                record_cash_payment(tx, order.id, Some(bill_id), &order.kode, order.total, now, kasir_id).await?;
             }
 
             let closed = db::query!(

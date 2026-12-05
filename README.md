@@ -5,7 +5,7 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 ## Fitur Utama
 
 - Order makanan lewat scan QR meja. Setiap meja punya token dan QR unik yang membuka menu dengan nama meja sudah terisi.
-- Menu pelanggan mobile-first 480px dengan banner nama toko, kartu info restoran, nomor meja, tab kategori sticky, Paling Laris, daftar menu ringkas, pencarian toggle, placeholder foto rapi, dan aksen merah.
+- Menu pelanggan mobile-first dengan banner nama toko, kartu info restoran, nomor meja, tab kategori, pencarian, daftar menu ringkas, placeholder foto rapi, dan aksen biru primary.
 - Modifier menu: grup wajib atau opsional dengan batas pilihan, harga tambahan, dan snapshot pilihan pada setiap item pesanan.
 - Checkout pelanggan dengan catatan per item, upsell Menu Terkait, info pelanggan opsional, serta rincian pajak PB1 dan service charge.
 - Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur lengkap dengan modifier.
@@ -14,11 +14,13 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 - Take Away dan Bayar di Tempat: bayar tunai atau QRIS di awal, lalu pesanan langsung diteruskan ke dapur.
 - Pembayaran mandiri dengan QRIS melalui SumoPod Managed Payment, lengkap dengan masa berlaku, status pembayaran, dan pembaruan status pesanan.
 - Login staf, kelola menu, kelola modifier, unggah foto menu, kelola meja, cetak QR meja, dan pengaturan toko.
+- Manajemen pengguna admin: tambah akun staf, edit nama/email/peran/status, reset kata sandi, dan hapus akun dengan pengaman akun sendiri serta admin terakhir.
+- Shift kasir: mulai shift dengan modal awal, atribusi pembayaran tunai ke kasir yang bertugas, serah terima uang fisik dengan hitung selisih, dan riwayat shift untuk admin.
 
 ## Peran Staf
 
-- `admin`: membuka Dapur, Kasir, Antar, Kelola Menu, Kelola Meja, dan Pengaturan Toko.
-- `kasir`: membuka Kasir untuk membuat pesanan langsung dine-in atau take away, konfirmasi pembayaran tunai, mencetak struk, dan mengelola open bill per meja termasuk penutupan dengan tunai atau QRIS.
+- `admin`: membuka Dapur, Kasir, Antar, Kelola Menu, Kelola Meja, Kelola Pengguna, Riwayat Shift, dan Pengaturan Toko.
+- `kasir`: membuka Kasir untuk membuat pesanan langsung dine-in atau take away, memulai/menutup shift, konfirmasi pembayaran tunai, mencetak struk, dan mengelola open bill per meja termasuk penutupan dengan tunai atau QRIS.
 - `pramusaji`: membuka Antar untuk menandai pesanan siap sebagai sudah diantar.
 
 Akun dibuat dari `ADMIN_EMAIL`, `KASIR_EMAIL`, dan `PRAMUSAJI_EMAIL` saat seeder dijalankan. Pengguna yang sudah login tetapi tidak berhak atas suatu halaman diarahkan ke halaman utama perannya.
@@ -121,7 +123,7 @@ Pesanan take away memakai `pesanan.meja_id = NULL`, `tipe = takeaway`, dan `nama
 4. Kasir memilih mode **Open Bill**, **Take Away**, atau **Bayar di Tempat**. Selanjutnya kasir memilih menu dan modifier, lalu memilih meja atau nama pelanggan pada langkah terakhir.
 5. **Open Bill** menampilkan daftar bill aktif. Item baru otomatis masuk ke bill meja yang sama bila bill masih aktif, atau membuat bill baru. Bill ditutup dengan tunai atau QRIS.
 6. **Take Away** dan **Bayar di Tempat** dibayar di awal. Tunai langsung diteruskan ke dapur; QRIS menunggu pembayaran lalu masuk dapur setelah webhook lunas.
-7. Staf mengelola menu, foto, dan modifier di `/admin/menu`, meja beserta QR-nya di `/admin/meja`, serta nama toko dan komponen biaya di `/admin/pengaturan`.
+7. Staf mengelola menu, foto, dan modifier di `/admin/menu`, meja beserta QR-nya di `/admin/meja`, akun staf di `/admin/pengguna`, riwayat shift di `/admin/shift`, serta nama toko dan komponen biaya di `/admin/pengaturan`.
 
 ### Mode Kasir
 
@@ -134,6 +136,17 @@ Halaman Kasir memakai layout ringkas tiga zona: katalog menu di kiri, ringkasan 
 Katalog menu memiliki pencarian, filter kategori, tombol **Opsi** untuk membuka modal modifier/catatan, dan tombol **+** untuk tambah cepat. Menu dengan modifier wajib selalu membuka modal terlebih dahulu.
 
 Ringkasan harian dan daftar pesanan hari ini tetap tersedia di bawah alur transaksi agar tidak mengganggu proses input.
+
+### Shift Kasir dan Serah Terima
+
+Kasir wajib memulai shift sebelum menerima pembayaran tunai. Banner shift selalu tampil di halaman Kasir:
+
+- **Mulai Shift**: isi uang awal/modal. Nilai awal disarankan dari uang yang diserahkan pada shift sebelumnya.
+- **Selama shift**: tampil jam mulai, uang awal, total tunai berjalan, dan uang yang seharusnya ada di drawer.
+- **Serah Terima / Tutup Shift**: masukkan uang fisik yang diserahkan, pilih penerima (kasir/admin), dan isi catatan bila perlu. Selisih dihitung otomatis dari `uang diserahkan - (uang awal + total tunai sistem)` dan ditandai merah bila minus.
+- Pembayaran tunai—pesanan langsung tunai, tutup bill tunai, dan tandai lunas tunai—dicatat ke `pembayaran.kasir_id` sehingga masuk ke total shift kasir tersebut.
+- Tanpa shift aktif, transaksi tunai ditolak dengan pesan **"Mulai shift dulu untuk menerima tunai."** QRIS tetap berjalan normal.
+- Admin melihat seluruh riwayat shift di `/admin/shift`, termasuk kasir, mulai–selesai, uang awal, total tunai, uang diserahkan, selisih, penerima, dan catatan.
 
 ## Variabel Lingkungan
 
@@ -197,6 +210,6 @@ Jangan menyimpan kunci SumoPod, kata sandi, atau secret lain di repositori. Isi 
 - Jalankan satu instance server untuk satu file SQLite, atau pastikan hanya satu proses yang menjadi penulis database. Cadangkan file database secara berkala ke penyimpanan terpisah.
 - Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang berbeda dari lokal, dan `APP_URL` ke alamat HTTPS publik.
 - Atur kredensial SumoPod dari `/admin/pengaturan` atau isi `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, dan `SUMOPOD_WEBHOOK_SECRET` sebagai fallback. Atur `QRIS_EXPIRY_MINUTES` di environment. Daftarkan URL webhook ke `https://domain-anda/api/sumopod/notifikasi` di dashboard SumoPod.
-- Jalankan migrasi dari binary sebelum versi baru melayani permintaan: `./qr-order-meja migrate --force`. Migrasi Pesanan Langsung menambahkan `pesanan.tipe`, `pesanan.nama_pelanggan`, dan membuat `pesanan.meja_id` nullable untuk take away. Pada instalasi pertama, jalankan juga `./qr-order-meja db:seed --force` untuk membuat akun staf dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
+- Jalankan migrasi dari binary sebelum versi baru melayani permintaan: `./qr-order-meja migrate --force`. Migrasi Pesanan Langsung menambahkan `pesanan.tipe`, `pesanan.nama_pelanggan`, dan membuat `pesanan.meja_id` nullable untuk take away. Migrasi pengguna menambahkan `pengguna.nama` dan `pengguna.aktif`; migrasi shift membuat tabel `shift` dan menambahkan `pembayaran.kasir_id`. Pada instalasi pertama, jalankan juga `./qr-order-meja db:seed --force` untuk membuat akun staf dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
 - Jalankan server di balik reverse proxy HTTPS dan process manager, lalu arahkan health check ke `/up`.
 - Pasang Chrome dengan `--kiosk-printing` di perangkat dapur agar tiket 80mm tercetak otomatis saat membuka `/dapur`.

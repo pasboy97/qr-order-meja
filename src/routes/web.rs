@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, antar, dapur, kasir, kasir_bill, kasir_direct, masuk, menu, pesanan, welcome};
+use crate::http::handlers::{
+    admin, antar, dapur, kasir, kasir_bill, kasir_direct, kasir_shift, masuk, menu, pesanan, welcome,
+};
 use crate::http::middleware::{RequiredRole, require_role};
 
 pub fn routes(route: &mut Router) {
@@ -30,6 +32,8 @@ pub fn routes(route: &mut Router) {
                 route.get("/meja", admin::meja::page);
                 route.get("/meja/{meja}/qr", admin::meja::qr);
                 route.get("/pengaturan", admin::pengaturan::page);
+                route.get("/pengguna", admin::pengguna::page);
+                route.get("/shift", admin::shift::page);
             });
 
             route.prefix("/api/admin").group(|route| {
@@ -54,6 +58,12 @@ pub fn routes(route: &mut Router) {
 
                 route.get("/pengaturan", admin::pengaturan::index);
                 route.patch("/pengaturan", admin::pengaturan::update);
+
+                route.get("/pengguna", admin::pengguna::index);
+                route.post("/pengguna", admin::pengguna::store);
+                route.patch("/pengguna/{staf}", admin::pengguna::update);
+                route.delete("/pengguna/{staf}", admin::pengguna::destroy);
+                route.post("/pengguna/{staf}/password", admin::pengguna::reset_password);
             });
         });
 
@@ -62,6 +72,9 @@ pub fn routes(route: &mut Router) {
             route.get("/api/kasir/pesanan", kasir::orders);
             route.post("/api/kasir/pesanan/{pesanan}/tunai", kasir::cash);
             route.post("/api/kasir/pesanan-langsung", kasir_direct::store);
+            route.get("/api/kasir/shift", kasir_shift::status);
+            route.post("/api/kasir/shift", kasir_shift::store);
+            route.post("/api/kasir/shift/tutup", kasir_shift::close);
             route.get("/api/kasir/meja", kasir_bill::tables);
             route.get("/api/kasir/menu", kasir_bill::menu);
             route.get("/api/kasir/bill", kasir_bill::index);

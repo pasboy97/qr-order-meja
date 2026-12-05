@@ -141,15 +141,17 @@ pub async fn database() -> laravel::Result<()> {
     Ok(())
 }
 
-async fn seed_staf(now: i64, email: &str, password: &str, peran: &str) -> laravel::Result<()> {
+async fn seed_staf(now: i64, nama: &str, email: &str, password: &str, peran: &str) -> laravel::Result<()> {
     let password_hash = hash::make(password).await?;
 
     db::query!(
-        "INSERT INTO pengguna (email, password_hash, peran, dibuat_pada)
-         VALUES ({email}, {password_hash}, {peran}, {now})
+        "INSERT INTO pengguna (nama, email, password_hash, peran, aktif, dibuat_pada)
+         VALUES ({nama}, {email}, {password_hash}, {peran}, 1, {now})
          ON CONFLICT(email) DO UPDATE SET
+             nama = excluded.nama,
              password_hash = excluded.password_hash,
              peran = excluded.peran,
+             aktif = excluded.aktif,
              dibuat_pada = excluded.dibuat_pada"
     )
     .insert()
@@ -170,7 +172,7 @@ async fn seed_admin(now: i64) -> laravel::Result<()> {
         .as_deref()
         .ok_or_else(|| laravel::Error::msg("ADMIN_PASSWORD belum diisi di .env."))?;
 
-    seed_staf(now, email, password, "admin").await
+    seed_staf(now, "Admin", email, password, "admin").await
 }
 
 async fn seed_kasir(now: i64) -> laravel::Result<()> {
@@ -179,7 +181,7 @@ async fn seed_kasir(now: i64) -> laravel::Result<()> {
     let email = kasir.email.as_deref().unwrap_or("kasir@qrorder.local");
     let password = kasir.password.as_deref().unwrap_or("kasir12345");
 
-    seed_staf(now, email, password, "kasir").await
+    seed_staf(now, "Kasir", email, password, "kasir").await
 }
 
 async fn seed_pramusaji(now: i64) -> laravel::Result<()> {
@@ -188,7 +190,7 @@ async fn seed_pramusaji(now: i64) -> laravel::Result<()> {
     let email = pramusaji.email.as_deref().unwrap_or("pramusaji@qrorder.local");
     let password = pramusaji.password.as_deref().unwrap_or("pramusaji12345");
 
-    seed_staf(now, email, password, "pramusaji").await
+    seed_staf(now, "Pramusaji", email, password, "pramusaji").await
 }
 
 async fn seed_meja(now: i64) -> laravel::Result<()> {

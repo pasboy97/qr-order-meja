@@ -16,6 +16,8 @@ import { createPortal } from 'react-dom';
 import { QrImage } from '../QrImage';
 import { MenuCustomizer } from '../menu/MenuCustomizer';
 import type { MenuForOrder, MenuSelection } from '../menu/MenuCustomizer';
+import { ShiftPanel } from './ShiftPanel';
+import type { CloseShiftInput, CloseShiftResponse, ShiftState } from './ShiftPanel';
 import { OrderPicker, draftKey, modifierText } from './OrderPicker';
 import type { DraftLine } from './OrderPicker';
 import { PrintReceipt } from './PrintReceipt';
@@ -139,7 +141,7 @@ interface KasirWorkspaceProps {
     ordersLoading: boolean;
     ordersError: string | null;
     processingId: number | null;
-    onConfirmCash: (order: KasirOrder) => void;
+    onConfirmCash: (order: KasirOrder) => void | Promise<void>;
     onPrint: (order: KasirOrder) => void;
     onChanged: () => void | Promise<void>;
 }
@@ -397,6 +399,10 @@ export function KasirWorkspace({
     const [receipt, setReceipt] = useState<ReceiptOrder | null>(null);
     const [checkingQris, setCheckingQris] = useState(false);
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('semua');
+    const [shift, setShift] = useState<ShiftState | null>(null);
+    const [shiftLoading, setShiftLoading] = useState(true);
+    const [shiftSaving, setShiftSaving] = useState(false);
+    const [shiftError, setShiftError] = useState<string | null>(null);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -422,6 +428,37 @@ export function KasirWorkspace({
     useEffect(() => {
         void load();
     }, [load]);
+
+    const loadShift = useCallback(async () => {
+        try {
+            const data = await apiRequest<ShiftState>('/api/kasir/shift', { method: 'GET' });
+
+            setShift(data);
+            setShiftError(null);
+        } catch (failure) {
+            setShiftError(apiErrorMessage(failure));
+        } finally {
+            setShiftLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        void loadShift();
+    }, [loadShift]);
+
+    const activeShiftId = shift?.active?.id ?? null;
+
+    useEffect(() => {
+        if (!activeShiftId) {
+            return;
+        }
+
+        const timer = window.setInterval(() => {
+            void loadShift();
+        }, 30_000);
+
+        return () => window.clearInterval(timer);
+    }, [activeShiftId, loadShift]);
 
     const selectedTable = tables.find((table) => table.id === selectedTableId) ?? null;
     const activeBillForTable = bills.find((bill) => bill.tableId === selectedTableId) ?? null;
@@ -453,6 +490,68 @@ export function KasirWorkspace({
         setQris(null);
         setReceipt(null);
         setCustomizer(null);
+    }
+
+    function requireActiveShift(): boolean {
+        if (!shift?.active) {
+            setError('Mulai shift dulu untuk menerima tunai.');
+            return false;
+        }
+
+        return true;
+    }
+
+    async function startShift(uangAwal: number) {
+        setShiftSaving(true);
+        setShiftError(null);
+
+        try {
+            const data = await apiRequest<ShiftState>('/api/kasir/shift', {
+                method: 'POST',
+                body: JSON.stringify({ uangAwal }),
+            });
+
+            setShift(data);
+            setNotice(`Shift dimulai. Uang awal ${formatRupiah(uangAwal)}.`);
+        } catch (failure) {
+            setShiftError(apiErrorMessage(failure));
+            throw failure;
+        } finally {
+            setShiftSaving(false);
+        }
+    }
+
+    async function closeShift(input: CloseShiftInput) {
+        setShiftSaving(true);
+        setShiftError(null);
+
+        try {
+            const result = await apiRequest<CloseShiftResponse>('/api/kasir/shift/tutup', {
+                method: 'POST',
+                body: JSON.stringify(input),
+            });
+
+            setShift(result.status);
+            setNotice(
+                result.closed.selisih === 0
+                    ? 'Shift ditutup. Uang fisik sesuai dengan sistem.'
+                    : `Shift ditutup. Selisih ${formatRupiah(result.closed.selisih)}.`,
+            );
+        } catch (failure) {
+            setShiftError(apiErrorMessage(failure));
+            throw failure;
+        } finally {
+            setShiftSaving(false);
+        }
+    }
+
+    async function confirmCashOrder(order: KasirOrder) {
+        if (!requireActiveShift()) {
+            return;
+        }
+
+        await onConfirmCash(order);
+        await loadShift();
     }
 
     function addDraftLine(selection: MenuSelection) {
@@ -584,6 +683,10 @@ export function KasirWorkspace({
             return;
         }
 
+        if (mode !== 'open_bill' && metode === 'tunai' && !requireActiveShift()) {
+            return;
+        }
+
         setProcessing(true);
         setError(null);
         setNotice(null);
@@ -632,6 +735,7 @@ export function KasirWorkspace({
             setNamaPelanggan('');
 
             if (metode === 'tunai') {
+                await loadShift();
                 setReceipt({
                     code: response.kode,
                     table: response.table,
@@ -670,6 +774,10 @@ export function KasirWorkspace({
     }
 
     async function closeBill(bill: OpenBill, closeMethod: PaymentMethod) {
+        if (closeMethod === 'tunai' && !requireActiveShift()) {
+            return;
+        }
+
         setProcessing(true);
         setError(null);
         setNotice(null);
@@ -682,6 +790,10 @@ export function KasirWorkspace({
 
             await load();
             await onChanged();
+
+            if (closeMethod === 'tunai') {
+                await loadShift();
+            }
 
             if (closeMethod === 'qris' && response.paymentLinkUrl) {
                 setQris({
@@ -814,6 +926,15 @@ export function KasirWorkspace({
     return (
         <div className="-mx-4 -my-6 min-h-[calc(100vh-4rem)] bg-slate-100 p-4 sm:-mx-6 sm:p-6">
             <div className="mx-auto max-w-7xl space-y-4">
+                <ShiftPanel
+                    shift={shift}
+                    loading={shiftLoading}
+                    saving={shiftSaving}
+                    error={shiftError}
+                    onStart={startShift}
+                    onCloseShift={closeShift}
+                />
+
                 <div className="rounded-xl border border-slate-200 bg-white p-2">
                     <div role="tablist" aria-label="Mode transaksi kasir" className="grid gap-2 sm:grid-cols-3">
                         {modeOptions.map((option) => {
@@ -846,7 +967,7 @@ export function KasirWorkspace({
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700">
                                 <span className="size-2 rounded-full bg-primary-500" aria-hidden />
-                                Shift Aktif
+                                {shift?.active ? 'Shift Aktif' : 'Shift Belum Dimulai'}
                             </span>
                             {stafEmail && <span className="text-[11px] text-slate-500">{stafEmail}</span>}
                         </div>
@@ -1355,7 +1476,7 @@ export function KasirWorkspace({
                                                                 variant="cashier"
                                                                 size="sm"
                                                                 loading={processingId === order.id}
-                                                                onClick={() => onConfirmCash(order)}
+                                                                onClick={() => void confirmCashOrder(order)}
                                                             >
                                                                 Tandai Lunas
                                                             </Button>

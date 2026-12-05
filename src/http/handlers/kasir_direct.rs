@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::prelude::*;
 use serde_json::{Value, json};
@@ -6,9 +7,10 @@ use crate::actions::cash::record_cash_payment;
 use crate::actions::order_items::OrderLine;
 use crate::actions::orders::{self, OrderDraft};
 use crate::actions::payments;
+use crate::actions::shift;
 use crate::actions::sumopod_settings;
 use crate::config::SumoPod;
-use crate::models::Pengaturan;
+use crate::models::{Pengaturan, Staf};
 use crate::services::sumopod;
 use crate::support::qr;
 
@@ -69,7 +71,7 @@ async fn discard_or_log(pesanan_id: i64) {
     }
 }
 
-pub async fn store(Valid(input): Valid<DirectOrder>) -> laravel::Result<Json<Value>> {
+pub async fn store(staf: Authenticated<Staf>, Valid(input): Valid<DirectOrder>) -> laravel::Result<Json<Value>> {
     let tipe = input.tipe.to_ascii_lowercase();
     let metode = input.metode.to_ascii_lowercase();
 
@@ -105,9 +107,12 @@ pub async fn store(Valid(input): Valid<DirectOrder>) -> laravel::Result<Json<Val
     let now = laravel::now().timestamp().as_second();
     let date = laravel::now().strftime("%y%m%d").to_string();
     let table = meja_nama.clone();
+    let kasir_id = staf.id;
 
     if metode == "tunai" {
         let (_, kode, biaya) = db::transaction(async |tx| {
+            shift::require_active(tx, kasir_id).await?;
+
             let (pesanan_id, kode, biaya) = orders::create(
                 tx,
                 OrderDraft {
@@ -127,7 +132,7 @@ pub async fn store(Valid(input): Valid<DirectOrder>) -> laravel::Result<Json<Val
             )
             .await?;
 
-            record_cash_payment(tx, pesanan_id, None, &kode, biaya.total, now).await?;
+            record_cash_payment(tx, pesanan_id, None, &kode, biaya.total, now, kasir_id).await?;
 
             Ok((pesanan_id, kode, biaya))
         })

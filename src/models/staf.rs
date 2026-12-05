@@ -10,11 +10,14 @@ use laravel::model::{Faker, IntoCreate, create, factory, model};
 #[model(table = "pengguna")]
 pub struct Staf {
     pub id: i64,
+    pub nama: String,
     pub email: String,
     pub peran: String,
     #[column("password_hash")]
     #[serde(skip)]
     pub password: PasswordHash,
+    #[default]
+    pub aktif: bool,
     pub dibuat_pada: i64,
 }
 
@@ -40,7 +43,9 @@ impl UserProvider for StafUsers {
     type User = Staf;
 
     async fn find(&self, id: &i64) -> laravel::Result<Option<Staf>> {
-        Staf::find(*id).await
+        let staf = Staf::find(*id).await?;
+
+        Ok(staf.filter(|staf| staf.aktif))
     }
 
     async fn find_for_login(&self, email: &str) -> laravel::Result<Option<Staf>> {
@@ -73,9 +78,11 @@ pub struct StafFactory;
 impl StafFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Staf> {
         create!(Staf {
+            nama: fake.unique().name(),
             email: fake.unique().email(),
             peran: "admin",
             password: "password",
+            aktif: true,
             dibuat_pada: laravel::now().timestamp().as_second(),
         })
     }

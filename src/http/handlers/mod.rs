@@ -4,6 +4,7 @@ pub mod dapur;
 pub mod kasir;
 pub mod kasir_bill;
 pub mod kasir_direct;
+pub mod kasir_shift;
 pub mod masuk;
 pub mod menu;
 pub mod pesanan;

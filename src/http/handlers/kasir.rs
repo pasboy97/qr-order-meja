@@ -1,3 +1,4 @@
+use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
@@ -6,7 +7,8 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::cash::record_cash_payment;
-use crate::models::Pengaturan;
+use crate::actions::shift;
+use crate::models::{Pengaturan, Staf};
 use crate::support::day::today_window;
 
 #[derive(db::FromRow)]
@@ -164,7 +166,10 @@ pub async fn orders() -> laravel::Result<Json<Vec<KasirOrder>>> {
     Ok(Json(kasir_orders().await?))
 }
 
-pub async fn cash(Params(pesanan_id): Params<i64>) -> laravel::Result<Json<serde_json::Value>> {
+pub async fn cash(
+    staf: Authenticated<Staf>,
+    Params(pesanan_id): Params<i64>,
+) -> laravel::Result<Json<serde_json::Value>> {
     let order = db::query!("SELECT kode, status, total FROM pesanan WHERE id = {pesanan_id}")
         .select_one_as::<CashOrder>()
         .await?
@@ -180,8 +185,11 @@ pub async fn cash(Params(pesanan_id): Params<i64>) -> laravel::Result<Json<serde
     let total = order.total;
     let kode = order.kode;
     let now = laravel::now().timestamp().as_second();
+    let kasir_id = staf.id;
 
     db::transaction(async |tx| {
+        shift::require_active(tx, kasir_id).await?;
+
         let updated = db::query!(
             tx,
             "UPDATE pesanan
@@ -198,7 +206,7 @@ pub async fn cash(Params(pesanan_id): Params<i64>) -> laravel::Result<Json<serde
             ));
         }
 
-        record_cash_payment(tx, pesanan_id, None, &kode, total, now).await?;
+        record_cash_payment(tx, pesanan_id, None, &kode, total, now, kasir_id).await?;
 
         Ok(())
     })

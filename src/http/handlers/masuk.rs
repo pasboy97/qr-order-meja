@@ -47,6 +47,10 @@ pub async fn store(auth: Auth<Staf>, login: ValidRequest<LoginRequest>) -> larav
         invalid!(email => "Email atau kata sandi tidak cocok. Periksa kembali lalu coba lagi.");
     };
 
+    if !staf.aktif {
+        invalid!(email => "Akun ini dinonaktifkan. Hubungi admin untuk mengaktifkan kembali.");
+    }
+
     rate_limit::clear(&key).await?;
     auth.login(&staf).await?;
 
