@@ -3,7 +3,15 @@ import type { ButtonHTMLAttributes } from 'react';
 
 import { cn } from './cn';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'cashier' | 'neutral';
+type ButtonVariant =
+    | 'primary'
+    | 'secondary'
+    | 'ghost'
+    | 'danger'
+    | 'cashier'
+    | 'neutral'
+    | 'customer'
+    | 'customerOutline';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -24,6 +32,9 @@ const variantStyles: Record<ButtonVariant, string> = {
         'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 disabled:bg-primary-300 disabled:text-white',
     neutral:
         'border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:text-slate-300',
+    customer: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 disabled:bg-red-300 disabled:text-white',
+    customerOutline:
+        'border border-red-600 bg-white text-red-600 hover:bg-red-600 hover:text-white active:bg-red-700 disabled:border-gray-300 disabled:text-gray-400',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

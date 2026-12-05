@@ -14,7 +14,7 @@ interface CustomerLayoutProps {
 export default function CustomerLayout({ tableToken, ...props }: CustomerLayoutProps) {
     return (
         <CartProvider key={tableToken ?? 'tanpa-meja'} tableToken={tableToken}>
-            <CustomerShell {...props} />
+            {tableToken ? props.children : <CustomerShell {...props} />}
         </CartProvider>
     );
 }

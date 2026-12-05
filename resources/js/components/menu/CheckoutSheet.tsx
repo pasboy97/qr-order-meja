@@ -172,7 +172,7 @@ export function CheckoutSheet({
                         type="button"
                         onClick={onClose}
                         aria-label="Tutup checkout"
-                        className="grid size-11 place-items-center rounded-button text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+                        className="grid size-11 place-items-center rounded-button text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                     >
                         <X className="size-5" aria-hidden />
                     </button>
@@ -228,7 +228,7 @@ export function CheckoutSheet({
                                                         type="button"
                                                         onClick={() => cart.setQuantity(line.key, line.quantity - 1)}
                                                         aria-label={`Kurangi jumlah ${menu.nama}`}
-                                                        className="grid size-9 place-items-center rounded-l-button text-muted hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset"
+                                                        className="grid size-9 place-items-center rounded-l-button text-muted hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-inset"
                                                     >
                                                         <Minus className="size-4" aria-hidden />
                                                     </button>
@@ -240,7 +240,7 @@ export function CheckoutSheet({
                                                         onClick={() => cart.setQuantity(line.key, line.quantity + 1)}
                                                         disabled={line.quantity >= 20}
                                                         aria-label={`Tambah jumlah ${menu.nama}`}
-                                                        className="grid size-9 place-items-center rounded-r-button text-muted hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
+                                                        className="grid size-9 place-items-center rounded-r-button text-muted hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
                                                     >
                                                         <Plus className="size-4" aria-hidden />
                                                     </button>
@@ -250,7 +250,7 @@ export function CheckoutSheet({
                                                     <button
                                                         type="button"
                                                         onClick={() => onEditLine(line, menu)}
-                                                        className="inline-flex min-h-9 items-center gap-1 rounded-button px-2 text-xs font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+                                                        className="inline-flex min-h-9 items-center gap-1 rounded-button px-2 text-xs font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                                                     >
                                                         <Pencil className="size-3.5" aria-hidden />
                                                         Ubah
@@ -300,13 +300,13 @@ export function CheckoutSheet({
                                                 </div>
                                                 <div className="flex flex-1 flex-col gap-1 p-2">
                                                     <p className="text-sm font-semibold text-ink">{menu.nama}</p>
-                                                    <p className="text-xs font-bold text-primary-700">
+                                                    <p className="text-xs font-bold text-red-700">
                                                         {formatRupiah(menu.harga)}
                                                     </p>
                                                     <Button
                                                         type="button"
                                                         size="sm"
-                                                        variant="secondary"
+                                                        variant="customerOutline"
                                                         className="mt-auto"
                                                         onClick={() =>
                                                             menu.modifierGroups.length > 0
@@ -382,7 +382,7 @@ export function CheckoutSheet({
                                     </div>
                                     <div className="flex justify-between gap-3 border-t border-line pt-2 text-base">
                                         <dt className="font-bold text-ink">Total</dt>
-                                        <dd className="font-bold text-primary-700">{formatRupiah(biaya.total)}</dd>
+                                        <dd className="font-bold text-red-700">{formatRupiah(biaya.total)}</dd>
                                     </div>
                                 </dl>
                                 {biaya.modePajak === 'termasuk' && (
@@ -406,12 +406,13 @@ export function CheckoutSheet({
 
                 <div className="border-t border-line bg-surface p-4">
                     {cartItems.length === 0 ? (
-                        <Button type="button" fullWidth onClick={onClose}>
+                        <Button type="button" variant="customer" fullWidth onClick={onClose}>
                             Kembali ke menu
                         </Button>
                     ) : (
                         <Button
                             type="button"
+                            variant="customer"
                             size="lg"
                             fullWidth
                             loading={submitting}

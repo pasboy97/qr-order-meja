@@ -5,7 +5,7 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 ## Fitur Utama
 
 - Order makanan lewat scan QR meja. Setiap meja punya token dan QR unik yang membuka menu dengan nama meja sudah terisi.
-- Menu digital interaktif dengan foto, pencarian, tab kategori, bagian Paling Laris, dan kartu menu dua kolom yang nyaman di HP.
+- Menu pelanggan mobile-first 480px dengan banner toko, kartu info restoran, nomor meja, tab kategori sticky, Paling Laris, daftar menu ringkas, pencarian toggle, dan aksen merah.
 - Modifier menu: grup wajib atau opsional dengan batas pilihan, harga tambahan, dan snapshot pilihan pada setiap item pesanan.
 - Checkout pelanggan dengan catatan per item, upsell Menu Terkait, info pelanggan opsional, serta rincian pajak PB1 dan service charge.
 - Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur lengkap dengan modifier.

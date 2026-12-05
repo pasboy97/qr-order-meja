@@ -186,7 +186,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                         onClick={onClose}
                         aria-label="Tutup detail menu"
                         autoFocus
-                        className="grid size-11 shrink-0 place-items-center rounded-button text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
+                        className="grid size-11 shrink-0 place-items-center rounded-button text-muted transition-colors hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                     >
                         <X className="size-5" aria-hidden />
                     </button>
@@ -208,7 +208,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                         <div className="space-y-1">
                             <div className="flex items-start justify-between gap-3">
                                 <h3 className="text-xl font-bold text-ink">{menu.nama}</h3>
-                                <p className="shrink-0 font-bold text-primary-700">{formatRupiah(menu.harga)}</p>
+                                <p className="shrink-0 font-bold text-red-700">{formatRupiah(menu.harga)}</p>
                             </div>
                             {menu.deskripsi && <p className="text-sm text-muted">{menu.deskripsi}</p>}
                         </div>
@@ -246,10 +246,10 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                                                     disabled={disabled}
                                                     onClick={() => toggleOption(group, option)}
                                                     className={cn(
-                                                        'flex min-h-12 w-full items-center justify-between gap-3 rounded-button border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
+                                                        'flex min-h-12 w-full items-center justify-between gap-3 rounded-button border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50',
                                                         checked
-                                                            ? 'border-primary-300 bg-primary-50 text-primary-900'
-                                                            : 'border-line bg-surface text-ink hover:border-primary-300 hover:bg-canvas',
+                                                            ? 'border-red-300 bg-red-50 text-red-900'
+                                                            : 'border-line bg-surface text-ink hover:border-red-300 hover:bg-canvas',
                                                     )}
                                                 >
                                                     <span className="flex items-center gap-2">
@@ -258,7 +258,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                                                                 'grid size-5 shrink-0 place-items-center border',
                                                                 group.maksPilih === 1 ? 'rounded-full' : 'rounded',
                                                                 checked
-                                                                    ? 'border-primary-600 bg-primary-600 text-white'
+                                                                    ? 'border-red-600 bg-red-600 text-white'
                                                                     : 'border-line bg-surface text-transparent',
                                                             )}
                                                         >
@@ -267,7 +267,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                                                         {option.nama}
                                                     </span>
                                                     {option.hargaTambahan > 0 && (
-                                                        <span className="shrink-0 font-semibold text-primary-700">
+                                                        <span className="shrink-0 font-semibold text-red-700">
                                                             +{formatRupiah(option.hargaTambahan)}
                                                         </span>
                                                     )}
@@ -290,7 +290,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                                 value={catatan}
                                 onChange={(event) => setCatatan(event.target.value)}
                                 placeholder="Contoh: tanpa sambal, es sedikit."
-                                className="w-full rounded-button border border-line bg-surface px-3.5 py-2.5 text-base text-ink transition-colors placeholder:text-muted/60 hover:border-primary-300 focus-visible:border-primary-600 focus-visible:ring-2 focus-visible:ring-primary-600/20 focus-visible:outline-none"
+                                className="w-full rounded-button border border-line bg-surface px-3.5 py-2.5 text-base text-ink transition-colors placeholder:text-muted/60 hover:border-red-300 focus-visible:border-red-600 focus-visible:ring-2 focus-visible:ring-red-600/20 focus-visible:outline-none"
                             />
                         </div>
                     </div>
@@ -313,7 +313,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                                 onClick={() => setQuantity((current) => Math.max(1, current - 1))}
                                 disabled={quantity <= 1}
                                 aria-label={`Kurangi jumlah ${menu.nama}`}
-                                className="grid size-11 place-items-center rounded-l-button text-muted transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
+                                className="grid size-11 place-items-center rounded-l-button text-muted transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
                             >
                                 <Minus className="size-4" aria-hidden />
                             </button>
@@ -325,13 +325,20 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                                 onClick={() => setQuantity((current) => Math.min(CART_MAX_QUANTITY, current + 1))}
                                 disabled={quantity >= CART_MAX_QUANTITY}
                                 aria-label={`Tambah jumlah ${menu.nama}`}
-                                className="grid size-11 place-items-center rounded-r-button text-muted transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
+                                className="grid size-11 place-items-center rounded-r-button text-muted transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
                             >
                                 <Plus className="size-4" aria-hidden />
                             </button>
                         </div>
 
-                        <Button type="button" size="lg" className="flex-1" disabled={!menu.tersedia} onClick={submit}>
+                        <Button
+                            type="button"
+                            variant="customer"
+                            size="lg"
+                            className="flex-1"
+                            disabled={!menu.tersedia}
+                            onClick={submit}
+                        >
                             {submitLabel} - {formatRupiah(total)}
                         </Button>
                     </div>
