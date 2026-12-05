@@ -121,7 +121,7 @@ function KitchenOrderCard({ order, highlighted, advancing, onAdvance, onPrint }:
     const next = nextStatus[order.status];
 
     return (
-        <Card className={cn('overflow-hidden', highlighted && 'ring-2 ring-primary-200')}>
+        <Card className={cn('shrink-0 overflow-hidden', highlighted && 'ring-2 ring-primary-200')}>
             <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                 <div className="min-w-0">
                     <p className="text-xs font-semibold tracking-wide text-muted uppercase">{order.code}</p>
@@ -212,7 +212,7 @@ function KitchenColumn({ column, orders, recentId, advancingId, onAdvance, onPri
     return (
         <section
             aria-labelledby={`kolom-${column.key}`}
-            className="flex min-h-[18rem] min-w-0 flex-col rounded-card border border-line bg-surface md:min-h-0"
+            className="flex min-h-[18rem] min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface md:min-h-0"
         >
             <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                 <div>
@@ -229,7 +229,7 @@ function KitchenColumn({ column, orders, recentId, advancingId, onAdvance, onPri
                 </span>
             </header>
 
-            <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
                 {orders.length === 0 ? (
                     <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-line px-4 py-8 text-center">
                         <ChefHat className="size-6 text-muted/60" aria-hidden />

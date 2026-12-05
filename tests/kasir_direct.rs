@@ -325,6 +325,42 @@ async fn open_bill_cash_close_still_works_with_direct_order_schema(app: Applicat
 }
 
 #[laravel::test]
+async fn kitchen_page_renders_many_paid_orders(app: Application) -> laravel::Result<()> {
+    let login = login_as_admin(&app).await?;
+    let (meja_id, _) = seed_meja("Meja Dapur Ramai").await?;
+    let menu_id = seed_menu("Menu Dapur Ramai", 15_000).await?;
+
+    for _ in 0..14 {
+        app.post("/api/kasir/pesanan-langsung")
+            .with_cookies_from(&login)
+            .json(json!({
+                "tipe": "dine_in",
+                "mejaId": meja_id,
+                "items": [{ "menuId": menu_id, "jumlah": 1 }],
+                "metode": "tunai",
+            }))
+            .await
+            .assert_ok();
+    }
+
+    let dapur = app.get("/api/dapur/pesanan").with_cookies_from(&login).await;
+    dapur.assert_ok();
+
+    let orders = dapur.json();
+    let paid = orders
+        .as_array()
+        .expect("daftar dapur")
+        .iter()
+        .filter(|order| order["status"] == "dibayar")
+        .count();
+
+    assert!(paid >= 14);
+    app.get("/dapur").with_cookies_from(&login).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn illegal_kitchen_transition_returns_json(app: Application) -> laravel::Result<()> {
     let login = login_as_admin(&app).await?;
     let (meja_id, _) = seed_meja("Meja Transisi Ilegal").await?;
