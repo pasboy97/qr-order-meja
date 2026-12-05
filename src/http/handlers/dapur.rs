@@ -64,7 +64,9 @@ struct OrderRow {
     kode: String,
     status: String,
     total: i64,
-    meja_nama: String,
+    meja_nama: Option<String>,
+    tipe: String,
+    nama_pelanggan: Option<String>,
     dibuat_pada: i64,
     dicetak_pada: Option<i64>,
 }
@@ -101,6 +103,8 @@ pub struct KitchenOrder {
     id: i64,
     code: String,
     table: String,
+    tipe: String,
+    nama_pelanggan: Option<String>,
     created_at: i64,
     status: String,
     total: i64,
@@ -134,9 +138,9 @@ async fn kitchen_orders() -> laravel::Result<Vec<KitchenOrder>> {
     let (start, end) = today_window()?;
     let rows = db::query!(
         "SELECT p.id, p.kode, p.status, p.total, m.nama AS meja_nama,
-                p.dibuat_pada, p.dicetak_pada
+                p.tipe, p.nama_pelanggan, p.dibuat_pada, p.dicetak_pada
          FROM pesanan p
-         JOIN meja m ON m.id = p.meja_id
+         LEFT JOIN meja m ON m.id = p.meja_id
          WHERE p.status IN ('open_bill', 'dibayar', 'diproses', 'siap')
            AND p.dibuat_pada >= {start}
            AND p.dibuat_pada < {end}
@@ -179,10 +183,17 @@ async fn kitchen_orders() -> laravel::Result<Vec<KitchenOrder>> {
             });
         }
 
+        let table = row
+            .meja_nama
+            .or_else(|| (row.tipe == "takeaway").then(|| "Take Away".to_owned()))
+            .unwrap_or_else(|| "Tanpa meja".to_owned());
+
         orders.push(KitchenOrder {
             id: row.id,
             code: row.kode,
-            table: row.meja_nama,
+            table,
+            tipe: row.tipe,
+            nama_pelanggan: row.nama_pelanggan,
             created_at: row.dibuat_pada,
             status: row.status,
             total: row.total,

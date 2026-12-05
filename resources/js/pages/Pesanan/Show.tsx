@@ -101,7 +101,7 @@ function Notice({ icon: Icon, title, message, tone }: NoticeProps) {
     );
 }
 
-function StatusSummary({ status, tableName }: { status: OrderStatus; tableName: string }) {
+function StatusSummary({ status, tableName, tipe }: { status: OrderStatus; tableName: string; tipe: string }) {
     switch (status) {
         case 'open_bill':
             return (
@@ -136,11 +136,22 @@ function StatusSummary({ status, tableName }: { status: OrderStatus; tableName: 
                     icon={Bell}
                     tone="success"
                     title="Pesanan siap"
-                    message={`Pesanan siap, pelayan segera mengantar ke ${tableName}.`}
+                    message={
+                        tipe === 'takeaway'
+                            ? 'Pesanan siap. Silakan ambil di kasir.'
+                            : `Pesanan siap, pelayan segera mengantar ke ${tableName}.`
+                    }
                 />
             );
         case 'diantar':
-            return <Notice icon={CheckCircle2} tone="success" title="Sudah diantar" message="Sudah diantar ke meja." />;
+            return (
+                <Notice
+                    icon={CheckCircle2}
+                    tone="success"
+                    title={tipe === 'takeaway' ? 'Sudah diserahkan' : 'Sudah diantar'}
+                    message={tipe === 'takeaway' ? 'Pesanan sudah diserahkan ke pelanggan.' : 'Sudah diantar ke meja.'}
+                />
+            );
         case 'kedaluwarsa':
             return (
                 <Notice
@@ -158,6 +169,8 @@ function StatusSummary({ status, tableName }: { status: OrderStatus; tableName: 
 interface Props {
     tableName: string;
     orderCode: string;
+    tipe: 'dine_in' | 'takeaway';
+    namaPelanggan: string | null;
     status: OrderStatus;
     subtotal: number;
     pajak: number;
@@ -186,6 +199,8 @@ function modifierLabel(modifier: OrderModifier): string {
 export default function Show({
     tableName,
     orderCode,
+    tipe,
+    namaPelanggan,
     status: initialStatus,
     subtotal,
     pajak,
@@ -242,7 +257,7 @@ export default function Show({
             <PageHeader
                 eyebrow="Pembayaran"
                 title="Pembayaran & Status Pesanan"
-                description={`Kode pesanan ${orderCode} untuk ${tableName}.`}
+                description={`Kode pesanan ${orderCode} untuk ${tableName}${namaPelanggan ? ` (${namaPelanggan})` : ''}.`}
             />
 
             <Card>
@@ -319,7 +334,7 @@ export default function Show({
                             </div>
                         </div>
                     ) : (
-                        <StatusSummary status={displayStatus} tableName={tableName} />
+                        <StatusSummary status={displayStatus} tableName={tableName} tipe={tipe} />
                     )}
                 </CardContent>
             </Card>

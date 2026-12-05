@@ -28,7 +28,9 @@ struct DeliveryOrderRow {
     status: String,
     total: i64,
     dibuat_pada: i64,
-    meja_nama: String,
+    meja_nama: Option<String>,
+    tipe: String,
+    nama_pelanggan: Option<String>,
 }
 
 #[derive(db::FromRow)]
@@ -63,6 +65,8 @@ pub struct DeliveryOrder {
     id: i64,
     code: String,
     table: String,
+    tipe: String,
+    nama_pelanggan: Option<String>,
     created_at: i64,
     status: String,
     total: i64,
@@ -88,9 +92,10 @@ async fn ready_states() -> laravel::Result<HashMap<i64, String>> {
 async fn ready_orders() -> laravel::Result<Vec<DeliveryOrder>> {
     let (start, end) = today_window()?;
     let rows = db::query!(
-        "SELECT p.id, p.kode, p.status, p.total, p.dibuat_pada, m.nama AS meja_nama
+        "SELECT p.id, p.kode, p.status, p.total, p.dibuat_pada, m.nama AS meja_nama,
+                p.tipe, p.nama_pelanggan
          FROM pesanan p
-         JOIN meja m ON m.id = p.meja_id
+         LEFT JOIN meja m ON m.id = p.meja_id
          WHERE p.status = 'siap'
            AND p.dibuat_pada >= {start}
            AND p.dibuat_pada < {end}
@@ -133,10 +138,17 @@ async fn ready_orders() -> laravel::Result<Vec<DeliveryOrder>> {
             });
         }
 
+        let table = row
+            .meja_nama
+            .or_else(|| (row.tipe == "takeaway").then(|| "Take Away".to_owned()))
+            .unwrap_or_else(|| "Tanpa meja".to_owned());
+
         orders.push(DeliveryOrder {
             id: row.id,
             code: row.kode,
-            table: row.meja_nama,
+            table,
+            tipe: row.tipe,
+            nama_pelanggan: row.nama_pelanggan,
             created_at: row.dibuat_pada,
             status: row.status,
             total: row.total,
@@ -151,7 +163,7 @@ pub async fn page() -> Page {
     head::merge(
         Head::new()
             .title("Antar Pesanan")
-            .description("Daftar pesanan siap yang perlu diantar ke meja pelanggan."),
+            .description("Daftar pesanan siap yang perlu diantar ke meja atau diserahkan sebagai take away."),
     );
 
     inertia::render("Antar", props! {})

@@ -76,7 +76,7 @@ interface QrisInfo {
     qrSvg: string | null;
 }
 
-interface DraftLine {
+export interface DraftLine {
     key: string;
     menuId: number;
     quantity: number;
@@ -125,7 +125,7 @@ function paymentStatusLabel(status: string | null): string {
     }
 }
 
-interface BillMenuPickerProps {
+export interface BillMenuPickerProps {
     menu: MenuForOrder[];
     draft: DraftLine[];
     onPick: (menu: MenuForOrder) => void;
@@ -136,9 +136,11 @@ interface BillMenuPickerProps {
     submitLabel: string;
     processing: boolean;
     error: string | null;
+    draftTitle?: string;
+    showSubmit?: boolean;
 }
 
-function BillMenuPicker({
+export function BillMenuPicker({
     menu,
     draft,
     onPick,
@@ -149,6 +151,8 @@ function BillMenuPicker({
     submitLabel,
     processing,
     error,
+    draftTitle = 'Pilihan pesanan',
+    showSubmit = true,
 }: BillMenuPickerProps) {
     const subtotal = draft.reduce((sum, line) => {
         const item = menu.find((candidate) => candidate.id === line.menuId);
@@ -195,7 +199,7 @@ function BillMenuPicker({
 
             {draft.length > 0 && (
                 <div className="space-y-2 rounded-button border border-line bg-canvas p-3">
-                    <p className="text-sm font-bold text-ink">Pilihan untuk bill</p>
+                    <p className="text-sm font-bold text-ink">{draftTitle}</p>
                     {draft.map((line) => {
                         const item = menu.find((candidate) => candidate.id === line.menuId);
                         const extra = line.modifiers.reduce((total, modifier) => total + modifier.hargaTambahan, 0);
@@ -277,15 +281,17 @@ function BillMenuPicker({
                 </p>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-                <div>
-                    <p className="text-xs text-muted">Subtotal item</p>
-                    <p className="text-lg font-bold text-primary-700">{formatRupiah(subtotal)}</p>
+            {showSubmit && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+                    <div>
+                        <p className="text-xs text-muted">Subtotal item</p>
+                        <p className="text-lg font-bold text-primary-700">{formatRupiah(subtotal)}</p>
+                    </div>
+                    <Button type="button" loading={processing} disabled={draft.length === 0} onClick={onSubmit}>
+                        {submitLabel}
+                    </Button>
                 </div>
-                <Button type="button" loading={processing} disabled={draft.length === 0} onClick={onSubmit}>
-                    {submitLabel}
-                </Button>
-            </div>
+            )}
         </div>
     );
 }

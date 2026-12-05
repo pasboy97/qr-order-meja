@@ -338,9 +338,12 @@ pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<O
         orders::create(
             tx,
             OrderDraft {
-                meja_id,
+                meja_id: Some(meja_id),
                 bill_id: Some(bill_id),
                 status: "open_bill",
+                tipe: "dine_in",
+                nama_pelanggan: None,
+                dibayar_pada: None,
                 items: &input.items,
                 pengaturan: &pengaturan,
                 pelanggan_hp: None,
@@ -387,9 +390,12 @@ pub async fn add(Params(meja_id): Params<i64>, Valid(input): Valid<AddBillOrder>
         orders::create(
             tx,
             OrderDraft {
-                meja_id,
+                meja_id: Some(meja_id),
                 bill_id: Some(bill_id),
                 status: "open_bill",
+                tipe: "dine_in",
+                nama_pelanggan: None,
+                dibayar_pada: None,
                 items: &input.items,
                 pengaturan: &pengaturan,
                 pelanggan_hp: None,

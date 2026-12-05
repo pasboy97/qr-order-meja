@@ -28,6 +28,8 @@ interface DeliveryOrder {
     id: number;
     code: string;
     table: string;
+    tipe: 'dine_in' | 'takeaway';
+    namaPelanggan: string | null;
     createdAt: number;
     status: 'siap';
     total: number;
@@ -110,7 +112,7 @@ export default function Antar() {
                 <PageHeader
                     eyebrow="Antar"
                     title="Antar Pesanan"
-                    description="Pesanan yang sudah siap di dapur dan perlu diantar ke meja pelanggan."
+                    description="Pesanan yang sudah siap di dapur untuk diantar ke meja atau diserahkan sebagai take away."
                 />
                 <ConnectionBadge online={online} />
             </div>
@@ -142,7 +144,19 @@ export default function Antar() {
                                         <p className="text-xs font-semibold tracking-wide text-muted uppercase">
                                             {order.code}
                                         </p>
-                                        <CardTitle className="mt-1 text-lg">{order.table}</CardTitle>
+                                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                                            <CardTitle className="text-lg">{order.table}</CardTitle>
+                                            {order.tipe === 'takeaway' && (
+                                                <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">
+                                                    TAKE AWAY
+                                                </span>
+                                            )}
+                                        </div>
+                                        {order.namaPelanggan && (
+                                            <p className="mt-0.5 text-xs font-semibold text-primary-700">
+                                                Pelanggan: {order.namaPelanggan}
+                                            </p>
+                                        )}
                                     </div>
                                     <div className="flex flex-col items-end gap-1.5">
                                         <span className="text-xs font-semibold text-muted">

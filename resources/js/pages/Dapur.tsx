@@ -34,6 +34,8 @@ interface KitchenOrder {
     id: number;
     code: string;
     table: string;
+    tipe: 'dine_in' | 'takeaway';
+    namaPelanggan: string | null;
     createdAt: number;
     status: KitchenStatus;
     total: number;
@@ -123,7 +125,19 @@ function KitchenOrderCard({ order, highlighted, advancing, onAdvance, onPrint }:
             <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                 <div className="min-w-0">
                     <p className="text-xs font-semibold tracking-wide text-muted uppercase">{order.code}</p>
-                    <p className="mt-0.5 text-lg font-bold text-ink">{order.table}</p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                        <p className="text-lg font-bold text-ink">{order.table}</p>
+                        {order.tipe === 'takeaway' && (
+                            <span className="rounded-full bg-primary-600 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white">
+                                TAKE AWAY
+                            </span>
+                        )}
+                    </div>
+                    {order.namaPelanggan && (
+                        <p className="mt-0.5 text-xs font-semibold text-primary-700">
+                            Pelanggan: {order.namaPelanggan}
+                        </p>
+                    )}
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
@@ -253,9 +267,19 @@ function PrintTicket({ order, restaurantName }: { order: KitchenOrder; restauran
                     <span>{order.code}</span>
                 </p>
                 <p>
-                    <span>Meja</span>
+                    <span>{order.tipe === 'takeaway' ? 'Lokasi' : 'Meja'}</span>
                     <span>{order.table}</span>
                 </p>
+                <p>
+                    <span>Tipe</span>
+                    <span>{order.tipe === 'takeaway' ? 'Take Away' : 'Di Tempat'}</span>
+                </p>
+                {order.namaPelanggan && (
+                    <p>
+                        <span>Pelanggan</span>
+                        <span>{order.namaPelanggan}</span>
+                    </p>
+                )}
                 <p>
                     <span>Jam pesan</span>
                     <span>{formatTime(order.createdAt)}</span>

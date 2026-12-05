@@ -9,6 +9,7 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 - Modifier menu: grup wajib atau opsional dengan batas pilihan, harga tambahan, dan snapshot pilihan pada setiap item pesanan.
 - Checkout pelanggan dengan catatan per item, upsell Menu Terkait, info pelanggan opsional, serta rincian pajak PB1 dan service charge.
 - Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur lengkap dengan modifier.
+- Pesanan Langsung Kasir: buat pesanan dine-in atau take away, bayar tunai atau QRIS di awal, langsung diteruskan ke dapur.
 - Open bill untuk kasir: buka bill per meja, tambah pesanan dengan modifier, lalu tutup dengan tunai atau QRIS.
 - Pembayaran mandiri dengan QRIS melalui SumoPod Managed Payment, lengkap dengan masa berlaku, status pembayaran, dan pembaruan status pesanan.
 - Login staf, kelola menu, kelola modifier, unggah foto menu, kelola meja, cetak QR meja, dan pengaturan toko.
@@ -16,7 +17,7 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 ## Peran Staf
 
 - `admin`: membuka Dapur, Kasir, Antar, Kelola Menu, Kelola Meja, dan Pengaturan Toko.
-- `kasir`: membuka Kasir untuk konfirmasi pembayaran tunai, mencetak struk, dan mengelola open bill per meja termasuk penutupan dengan tunai atau QRIS.
+- `kasir`: membuka Kasir untuk membuat pesanan langsung dine-in atau take away, konfirmasi pembayaran tunai, mencetak struk, dan mengelola open bill per meja termasuk penutupan dengan tunai atau QRIS.
 - `pramusaji`: membuka Antar untuk menandai pesanan siap sebagai sudah diantar.
 
 Akun dibuat dari `ADMIN_EMAIL`, `KASIR_EMAIL`, dan `PRAMUSAJI_EMAIL` saat seeder dijalankan. Pengguna yang sudah login tetapi tidak berhak atas suatu halaman diarahkan ke halaman utama perannya.
@@ -91,6 +92,8 @@ Foto menu diunggah dari `/admin/menu` dan disimpan di disk `public` pada `storag
 
 Nama toko, jam buka, pajak PB1, service charge, dan mode pajak diatur di `/admin/pengaturan`. Nilai default pajak dan service adalah 0. Mode `ditambah` menambahkan biaya ke total, sedangkan mode `termasuk` menandai biaya sebagai bagian dari harga menu.
 
+Pesanan take away memakai `pesanan.meja_id = NULL`, `tipe = takeaway`, dan `nama_pelanggan` opsional. Pesanan dine-in tetap memakai meja aktif. Tampilan dapur, kasir, antar, dan halaman pembayaran menampilkan "Take Away" bila tidak ada meja.
+
 ## Rencana Berikutnya
 
 - Promo dan voucher.
@@ -112,8 +115,9 @@ Nama toko, jam buka, pajak PB1, service charge, dan mode pajak diatur di `/admin
 1. Staf masuk di `/masuk`.
 2. Layar `/dapur` menampilkan pesanan baru, yang sedang diproses, dan yang siap, termasuk modifier dan catatan item, serta mencetak tiket sekali per pesanan.
 3. Staf mengubah status pesanan dari Baru ke Diproses, lalu ke Siap.
-4. Kasir dapat membuka open bill per meja, menambah pesanan dengan modifier, lalu menutupnya dengan tunai atau QRIS. Pesanan open bill tetap masuk ke dapur dan dapat diproses sampai siap.
-5. Staf mengelola menu, foto, dan modifier di `/admin/menu`, meja beserta QR-nya di `/admin/meja`, serta nama toko dan komponen biaya di `/admin/pengaturan`.
+4. Kasir dapat membuat Pesanan Langsung untuk dine-in atau take away. Pesanan tunai langsung masuk dapur sebagai dibayar; pesanan QRIS menunggu pembayaran lalu masuk dapur setelah webhook lunas.
+5. Kasir juga dapat membuka open bill per meja, menambah pesanan dengan modifier, lalu menutupnya dengan tunai atau QRIS. Pesanan open bill tetap masuk ke dapur dan dapat diproses sampai siap.
+6. Staf mengelola menu, foto, dan modifier di `/admin/menu`, meja beserta QR-nya di `/admin/meja`, serta nama toko dan komponen biaya di `/admin/pengaturan`.
 
 ## Variabel Lingkungan
 
@@ -177,6 +181,6 @@ Jangan menyimpan kunci SumoPod, kata sandi, atau secret lain di repositori. Isi 
 - Jalankan satu instance server untuk satu file SQLite, atau pastikan hanya satu proses yang menjadi penulis database. Cadangkan file database secara berkala ke penyimpanan terpisah.
 - Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang berbeda dari lokal, dan `APP_URL` ke alamat HTTPS publik.
 - Isi `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, `SUMOPOD_WEBHOOK_SECRET`, dan `QRIS_EXPIRY_MINUTES` dengan nilai production. Daftarkan URL webhook ke `https://domain-anda/api/sumopod/notifikasi` di dashboard SumoPod.
-- Jalankan migrasi dari binary sebelum versi baru melayani permintaan: `./qr-order-meja migrate --force`. Pada instalasi pertama, jalankan juga `./qr-order-meja db:seed --force` untuk membuat akun staf dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
+- Jalankan migrasi dari binary sebelum versi baru melayani permintaan: `./qr-order-meja migrate --force`. Migrasi Pesanan Langsung menambahkan `pesanan.tipe`, `pesanan.nama_pelanggan`, dan membuat `pesanan.meja_id` nullable untuk take away. Pada instalasi pertama, jalankan juga `./qr-order-meja db:seed --force` untuk membuat akun staf dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
 - Jalankan server di balik reverse proxy HTTPS dan process manager, lalu arahkan health check ke `/up`.
 - Pasang Chrome dengan `--kiosk-printing` di perangkat dapur agar tiket 80mm tercetak otomatis saat membuka `/dapur`.

@@ -2,7 +2,7 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, antar, dapur, kasir, kasir_bill, masuk, menu, pesanan, welcome};
+use crate::http::handlers::{admin, antar, dapur, kasir, kasir_bill, kasir_direct, masuk, menu, pesanan, welcome};
 use crate::http::middleware::{RequiredRole, require_role};
 
 pub fn routes(route: &mut Router) {
@@ -61,6 +61,7 @@ pub fn routes(route: &mut Router) {
             route.get("/kasir", kasir::page);
             route.get("/api/kasir/pesanan", kasir::orders);
             route.post("/api/kasir/pesanan/{pesanan}/tunai", kasir::cash);
+            route.post("/api/kasir/pesanan-langsung", kasir_direct::store);
             route.get("/api/kasir/meja", kasir_bill::tables);
             route.get("/api/kasir/menu", kasir_bill::menu);
             route.get("/api/kasir/bill", kasir_bill::index);

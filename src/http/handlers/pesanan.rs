@@ -12,9 +12,10 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::actions::orders::{self, OrderDraft};
+use crate::actions::payments;
 use crate::config::SumoPod;
 use crate::models::Pengaturan;
-use crate::services::sumopod::{self, CreatedPayment};
+use crate::services::sumopod;
 use crate::support::qr;
 
 const PING_INTERVAL: Duration = Duration::from_secs(25);
@@ -49,8 +50,10 @@ struct OrderRow {
     mode_pajak: String,
     pelanggan_hp: Option<String>,
     pelanggan_email: Option<String>,
+    tipe: String,
+    nama_pelanggan: Option<String>,
     dibuat_pada: i64,
-    meja_nama: String,
+    meja_nama: Option<String>,
 }
 
 #[derive(db::FromRow, Serialize)]
@@ -91,35 +94,6 @@ struct PaymentRow {
     kedaluwarsa_pada: i64,
 }
 
-async fn store_payment(pesanan_id: i64, payment: &CreatedPayment) -> laravel::Result<()> {
-    let payment_id = payment.payment_id.as_str();
-    let status = payment.status.as_str();
-    let payment_link_url = payment.payment_link_url.as_deref().unwrap_or("");
-    let amount_gross = payment.amount_gross;
-    let fee = payment.fee;
-    let net_amount = payment.net_amount;
-    let expires_at = payment.expires_at.as_deref();
-
-    db::query!(
-        "UPDATE pembayaran
-         SET payment_id = {payment_id},
-             sumopod_order_id = {payment_id},
-             payment_link_url = {payment_link_url},
-             qr_url = {payment_link_url},
-             amount_gross = {amount_gross},
-             fee = {fee},
-             net_amount = COALESCE({net_amount}, nominal),
-             nominal = COALESCE({net_amount}, nominal),
-             expires_at = {expires_at},
-             status_sumopod = {status}
-         WHERE pesanan_id = {pesanan_id}"
-    )
-    .update()
-    .await?;
-
-    Ok(())
-}
-
 async fn expire_pending_orders() -> laravel::Result<()> {
     let config = laravel::config();
     let sumopod = config.section::<SumoPod>();
@@ -139,16 +113,6 @@ async fn expire_pending_orders() -> laravel::Result<()> {
     Ok(())
 }
 
-async fn mark_payment_failed(pesanan_id: i64) -> laravel::Result<()> {
-    let status = "gagal";
-
-    db::query!("UPDATE pembayaran SET status_sumopod = {status} WHERE pesanan_id = {pesanan_id}")
-        .update()
-        .await?;
-
-    Ok(())
-}
-
 fn invalid_order(message: impl Into<String>) -> laravel::Error {
     laravel::abort_with(422, message)
 }
@@ -161,9 +125,10 @@ pub async fn show(Params(kode): Params<String>) -> laravel::Result<Page> {
         "SELECT p.id, p.kode, p.status,
                 CASE WHEN p.subtotal > 0 THEN p.subtotal ELSE p.total END AS subtotal,
                 p.pajak, p.service, p.total, p.pajak_persen, p.service_persen, p.mode_pajak,
-                p.pelanggan_hp, p.pelanggan_email, p.dibuat_pada, m.nama AS meja_nama
+                p.pelanggan_hp, p.pelanggan_email, p.tipe, p.nama_pelanggan,
+                p.dibuat_pada, m.nama AS meja_nama
          FROM pesanan p
-         JOIN meja m ON m.id = p.meja_id
+         LEFT JOIN meja m ON m.id = p.meja_id
          WHERE p.kode = {kode_ref}"
     )
     .select_one_as::<OrderRow>()
@@ -242,14 +207,17 @@ pub async fn show(Params(kode): Params<String>) -> laravel::Result<Page> {
         None => None,
     };
     let payment_status = payment.map(|payment| payment.status_sumopod);
+    let table_name = order.meja_nama.unwrap_or_else(|| "Take Away".to_owned());
 
     head::merge(Head::new().title(format!("Pembayaran Pesanan {kode}")));
 
     Ok(inertia::render(
         "Pesanan/Show",
         props! {
-            tableName => order.meja_nama,
+            tableName => table_name,
             orderCode => order.kode,
+            tipe => order.tipe,
+            namaPelanggan => order.nama_pelanggan,
             status => order.status,
             subtotal => order.subtotal,
             pajak => order.pajak,
@@ -374,9 +342,12 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
         let (pesanan_id, kode, biaya) = orders::create(
             tx,
             OrderDraft {
-                meja_id: meja.id,
+                meja_id: Some(meja.id),
                 bill_id: None,
                 status: "menunggu_pembayaran",
+                tipe: "dine_in",
+                nama_pelanggan: None,
+                dibayar_pada: None,
                 items: &input.items,
                 pengaturan: &pengaturan,
                 pelanggan_hp: pelanggan_hp.as_deref(),
@@ -420,14 +391,14 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
                     "SumoPod tidak mengembalikan tautan pembayaran"
                 );
 
-                if let Err(error) = mark_payment_failed(pesanan_id).await {
+                if let Err(error) = payments::mark_failed(pesanan_id).await {
                     tracing::warn!(
                         kode = %kode,
                         error = %error,
                         "Status pembayaran gagal disimpan"
                     );
                 }
-            } else if let Err(error) = store_payment(pesanan_id, &payment).await {
+            } else if let Err(error) = payments::store_qris_payment(pesanan_id, &payment).await {
                 tracing::warn!(
                     kode = %kode,
                     error = %error,
@@ -442,7 +413,7 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
                 "Pembuatan pembayaran SumoPod gagal"
             );
 
-            if let Err(update_error) = mark_payment_failed(pesanan_id).await {
+            if let Err(update_error) = payments::mark_failed(pesanan_id).await {
                 tracing::warn!(
                     kode = %kode,
                     error = %update_error,

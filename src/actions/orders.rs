@@ -6,9 +6,12 @@ use crate::models::Pengaturan;
 use crate::support::pricing::{self, BiayaPesanan};
 
 pub struct OrderDraft<'a> {
-    pub meja_id: i64,
+    pub meja_id: Option<i64>,
     pub bill_id: Option<i64>,
     pub status: &'a str,
+    pub tipe: &'a str,
+    pub nama_pelanggan: Option<&'a str>,
+    pub dibayar_pada: Option<i64>,
     pub items: &'a [OrderLine],
     pub pengaturan: &'a Pengaturan,
     pub pelanggan_hp: Option<&'a str>,
@@ -30,6 +33,9 @@ pub async fn create(
     let meja_id = draft.meja_id;
     let bill_id = draft.bill_id;
     let status = draft.status;
+    let tipe = draft.tipe;
+    let nama_pelanggan = draft.nama_pelanggan;
+    let dibayar_pada = draft.dibayar_pada;
     let subtotal_db = biaya.subtotal;
     let pajak = biaya.pajak;
     let service = biaya.service;
@@ -44,11 +50,14 @@ pub async fn create(
     let pesanan_id = db::query!(
         tx,
         "INSERT INTO pesanan
-            (kode, meja_id, bill_id, status, subtotal, pajak, service, total,
-             pajak_persen, service_persen, mode_pajak, pelanggan_hp, pelanggan_email, dibuat_pada)
+            (kode, meja_id, bill_id, status, tipe, nama_pelanggan, subtotal, pajak, service, total,
+             pajak_persen, service_persen, mode_pajak, pelanggan_hp, pelanggan_email,
+             dibayar_pada, dibuat_pada)
          VALUES
-            ({kode_db}, {meja_id}, {bill_id}, {status}, {subtotal_db}, {pajak}, {service}, {total},
-             {pajak_persen}, {service_persen}, {mode_pajak}, {pelanggan_hp}, {pelanggan_email}, {now})
+            ({kode_db}, {meja_id}, {bill_id}, {status}, {tipe}, {nama_pelanggan},
+             {subtotal_db}, {pajak}, {service}, {total},
+             {pajak_persen}, {service_persen}, {mode_pajak}, {pelanggan_hp}, {pelanggan_email},
+             {dibayar_pada}, {now})
          RETURNING id"
     )
     .insert_returning_id()

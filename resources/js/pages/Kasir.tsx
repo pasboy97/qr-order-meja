@@ -3,7 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { PageHeader } from '../components/PageHeader';
+import { DirectOrderPanel } from '../components/kasir/DirectOrderPanel';
 import { OpenBillPanel } from '../components/kasir/OpenBillPanel';
+import { PrintReceipt, modifierLabel, paymentLabel } from '../components/kasir/PrintReceipt';
+import type { ReceiptItem, ReceiptOrder } from '../components/kasir/PrintReceipt';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -11,115 +14,20 @@ import type { OrderStatus } from '../components/ui/StatusBadge';
 import { apiErrorMessage, apiRequest } from '../lib/api';
 import { formatTime } from '../lib/datetime';
 import { formatRupiah } from '../lib/format';
+import type { StoreSettings } from '../lib/pricing';
 
 interface Props {
     restaurantName: string;
+    pengaturan: StoreSettings;
 }
 
-interface KasirModifier {
-    namaGrup: string;
-    namaOpsi: string;
-    hargaTambahan: number;
-}
-
-interface KasirItem {
-    name: string;
-    price: number;
-    quantity: number;
-    catatan: string | null;
-    modifiers: KasirModifier[];
-}
-
-interface KasirOrder {
+interface KasirOrder extends ReceiptOrder {
     id: number;
-    code: string;
-    table: string;
-    createdAt: number;
     status: OrderStatus;
-    total: number;
-    paymentStatus: string | null;
-    items: KasirItem[];
+    items: ReceiptItem[];
 }
 
-function paymentLabel(order: KasirOrder): string {
-    switch (order.paymentStatus) {
-        case 'paid':
-            return 'Lunas QRIS';
-        case 'tunai':
-            return 'Tunai';
-        case 'pending':
-            return 'Menunggu pembayaran';
-        case 'gagal':
-            return 'Belum dibayar';
-        case 'expired':
-            return 'Kedaluwarsa';
-        default:
-            return order.status === 'menunggu_pembayaran' || order.status === 'open_bill'
-                ? 'Belum dibayar'
-                : 'Belum tercatat';
-    }
-}
-
-function modifierLabel(modifier: KasirModifier): string {
-    return modifier.hargaTambahan > 0
-        ? `${modifier.namaOpsi} (+${formatRupiah(modifier.hargaTambahan)})`
-        : modifier.namaOpsi;
-}
-
-function PrintReceipt({ order, restaurantName }: { order: KasirOrder; restaurantName: string }) {
-    return (
-        <article className="print-ticket" aria-hidden="true">
-            <header className="print-ticket-header">
-                <p className="print-ticket-restaurant">{restaurantName}</p>
-                <p className="print-ticket-label">STRUK PESANAN</p>
-            </header>
-
-            <div className="print-ticket-meta">
-                <p>
-                    <span>Kode</span>
-                    <span>{order.code}</span>
-                </p>
-                <p>
-                    <span>Meja</span>
-                    <span>{order.table}</span>
-                </p>
-                <p>
-                    <span>Jam pesan</span>
-                    <span>{formatTime(order.createdAt)}</span>
-                </p>
-                <p>
-                    <span>Pembayaran</span>
-                    <span>{paymentLabel(order)}</span>
-                </p>
-            </div>
-
-            <ul className="print-ticket-items">
-                {order.items.map((item, index) => (
-                    <li key={`${item.name}-${index}`}>
-                        <span>
-                            {item.quantity}x {item.name}
-                            {item.modifiers.length > 0 && (
-                                <span className="print-ticket-modifier">
-                                    {item.modifiers.map(modifierLabel).join(', ')}
-                                </span>
-                            )}
-                            {item.catatan && <span className="print-ticket-modifier">Catatan: {item.catatan}</span>}
-                        </span>
-                        <span>{formatRupiah(item.price * item.quantity)}</span>
-                    </li>
-                ))}
-            </ul>
-
-            <p className="print-ticket-total">
-                <span>Total</span>
-                <span>{formatRupiah(order.total)}</span>
-            </p>
-            <p className="print-ticket-footer">Terima kasih.</p>
-        </article>
-    );
-}
-
-export default function Kasir({ restaurantName }: Props) {
+export default function Kasir({ restaurantName, pengaturan }: Props) {
     const [orders, setOrders] = useState<KasirOrder[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -181,7 +89,7 @@ export default function Kasir({ restaurantName }: Props) {
             <PageHeader
                 eyebrow="Kasir"
                 title="Kasir"
-                description="Konfirmasi pembayaran tunai, cetak struk, dan kelola open bill per meja."
+                description="Buat pesanan langsung, konfirmasi pembayaran tunai, cetak struk, dan kelola open bill."
             />
 
             <section aria-label="Ringkasan hari ini" className="grid gap-4 sm:grid-cols-2">
@@ -198,6 +106,8 @@ export default function Kasir({ restaurantName }: Props) {
                     </CardContent>
                 </Card>
             </section>
+
+            <DirectOrderPanel restaurantName={restaurantName} pengaturan={pengaturan} onChanged={loadOrders} />
 
             <OpenBillPanel onChanged={loadOrders} />
 
@@ -229,6 +139,20 @@ export default function Kasir({ restaurantName }: Props) {
                                             {order.code}
                                         </p>
                                         <CardTitle className="mt-1 text-lg">{order.table}</CardTitle>
+                                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                                            <span className="inline-flex rounded-full bg-canvas px-2 py-0.5 text-xs font-semibold text-muted">
+                                                {order.billId
+                                                    ? 'Open Bill'
+                                                    : order.tipe === 'takeaway'
+                                                      ? 'Take Away'
+                                                      : 'Di Tempat'}
+                                            </span>
+                                            {order.namaPelanggan && (
+                                                <span className="text-xs font-semibold text-ink">
+                                                    {order.namaPelanggan}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                     <div className="flex flex-col items-end gap-1.5">
                                         <span className="text-xs font-semibold text-muted">

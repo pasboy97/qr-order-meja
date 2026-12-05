@@ -6,6 +6,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::cash::record_cash_payment;
+use crate::models::Pengaturan;
 use crate::support::day::today_window;
 
 #[derive(db::FromRow)]
@@ -15,7 +16,10 @@ struct KasirOrderRow {
     status: String,
     total: i64,
     dibuat_pada: i64,
-    meja_nama: String,
+    meja_nama: Option<String>,
+    tipe: String,
+    nama_pelanggan: Option<String>,
+    bill_id: Option<i64>,
     payment_status: Option<String>,
 }
 
@@ -53,6 +57,9 @@ pub struct KasirOrder {
     table: String,
     created_at: i64,
     status: String,
+    tipe: String,
+    nama_pelanggan: Option<String>,
+    bill_id: Option<i64>,
     total: i64,
     payment_status: Option<String>,
     items: Vec<KasirItem>,
@@ -69,10 +76,10 @@ async fn kasir_orders() -> laravel::Result<Vec<KasirOrder>> {
     let (start, end) = today_window()?;
     let rows = db::query!(
         "SELECT p.id, p.kode, p.status, p.total, p.dibuat_pada,
-                m.nama AS meja_nama,
+                m.nama AS meja_nama, p.tipe, p.nama_pelanggan, p.bill_id,
                 COALESCE(pb.status_sumopod, bill_pb.status_sumopod) AS payment_status
          FROM pesanan p
-         JOIN meja m ON m.id = p.meja_id
+         LEFT JOIN meja m ON m.id = p.meja_id
          LEFT JOIN pembayaran pb ON pb.pesanan_id = p.id
          LEFT JOIN pembayaran bill_pb ON bill_pb.id = (
              SELECT id FROM pembayaran WHERE bill_id = p.bill_id ORDER BY id DESC LIMIT 1
@@ -118,12 +125,20 @@ async fn kasir_orders() -> laravel::Result<Vec<KasirOrder>> {
             });
         }
 
+        let table = row
+            .meja_nama
+            .or_else(|| (row.tipe == "takeaway").then(|| "Take Away".to_owned()))
+            .unwrap_or_else(|| "Tanpa meja".to_owned());
+
         orders.push(KasirOrder {
             id: row.id,
             code: row.kode,
-            table: row.meja_nama,
+            table,
             created_at: row.dibuat_pada,
             status: row.status,
+            tipe: row.tipe,
+            nama_pelanggan: row.nama_pelanggan,
+            bill_id: row.bill_id,
             total: row.total,
             payment_status: row.payment_status,
             items,
@@ -133,14 +148,16 @@ async fn kasir_orders() -> laravel::Result<Vec<KasirOrder>> {
     Ok(orders)
 }
 
-pub async fn page() -> Page {
+pub async fn page() -> laravel::Result<Page> {
     head::merge(
         Head::new()
             .title("Kasir")
-            .description("Konfirmasi pembayaran tunai, cetak struk, dan kelola open bill per meja."),
+            .description("Buat pesanan langsung, konfirmasi pembayaran tunai, cetak struk, dan kelola open bill."),
     );
 
-    inertia::render("Kasir", props! {})
+    let pengaturan = Pengaturan::current().await?;
+
+    Ok(inertia::render("Kasir", props! { pengaturan }))
 }
 
 pub async fn orders() -> laravel::Result<Json<Vec<KasirOrder>>> {
