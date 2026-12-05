@@ -383,3 +383,47 @@ async fn same_menu_can_be_ordered_with_different_modifiers(app: Application) -> 
 
     Ok(())
 }
+
+fn create_with_https_app_url() -> Application {
+    app::testing::configure()
+        .with_envs([("APP_URL", "https://qr.example.test")])
+        .create()
+}
+
+#[laravel::test(app = create_with_https_app_url)]
+async fn menu_photo_url_uses_the_configured_app_url(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("public")?;
+    let login = login_as_admin(&app).await?;
+
+    let created = app
+        .post("/api/admin/menu")
+        .with_cookies_from(&login)
+        .json(json!({
+            "nama": "Menu Foto HTTPS",
+            "kategori": "Minuman",
+            "harga": 20_000,
+            "tersedia": true,
+        }))
+        .await;
+
+    created.assert_created();
+
+    let menu_id = created.json()["id"].as_i64().expect("menu id");
+    let upload = app
+        .post(format!("/api/admin/menu/{menu_id}/foto"))
+        .with_cookies_from(&login)
+        .attach("foto", Attachment::fake_image("menu-https.png", 640, 480))
+        .await;
+
+    upload.assert_ok();
+
+    let body = upload.json();
+    let foto = body["foto"].as_str().expect("path foto");
+    let foto_url = body["fotoUrl"].as_str().expect("foto url");
+
+    assert!(foto.starts_with("menu/"));
+    assert!(foto_url.starts_with("https://qr.example.test/storage/"));
+    disk.assert_exists(foto).await;
+
+    Ok(())
+}

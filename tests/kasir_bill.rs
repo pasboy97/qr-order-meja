@@ -113,8 +113,10 @@ async fn kasir_opens_adds_and_closes_bill_with_cash(app: Application) -> laravel
             "mejaId": meja_id,
             "items": [{ "menuId": nasi_id, "jumlah": 1 }],
         }))
+        .header("accept", "text/html")
         .await
-        .assert_status(409);
+        .assert_status(409)
+        .assert_json_path("message", "Meja ini sudah punya bill terbuka.");
 
     let added = app
         .post(format!("/api/kasir/bill/{meja_id}/tambah"))
@@ -220,6 +222,7 @@ async fn qris_failure_keeps_bill_open_and_cash_can_still_close(app: Application)
     app.post(format!("/api/kasir/bill/{meja_id}/tutup"))
         .with_cookies_from(&login)
         .json(json!({ "metode": "qris" }))
+        .header("accept", "text/html")
         .await
         .assert_status(502)
         .assert_json_path(

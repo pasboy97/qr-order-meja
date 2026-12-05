@@ -307,6 +307,11 @@ pub async fn stream(Authenticated(staf): Authenticated<Staf>) -> laravel::Result
         let mut previous = active_states().await?;
         let mut last_ping = Instant::now();
 
+        sender
+            .send(Event::new("terhubung", Json(json!({ "status": "ok" }))))
+            .await?;
+        sender.send(Event::new("ping", Json(json!({ "status": "ok" })))).await?;
+
         loop {
             task::sleep(2.seconds()).await;
 

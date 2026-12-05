@@ -2,7 +2,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::head::{Head, Robots};
 use laravel::{Application, inertia};
 
-use crate::http::middleware::HandleInertiaRequests;
+use crate::http::middleware::{HandleInertiaRequests, force_json_for_api};
 use crate::models::StafUsers;
 use crate::routes;
 
@@ -30,6 +30,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
+                web.prepend(force_json_for_api);
                 web.append(inertia::middleware(HandleInertiaRequests));
             });
         })

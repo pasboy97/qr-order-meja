@@ -258,6 +258,7 @@ async fn direct_takeaway_qris_failure_does_not_create_order(app: Application) ->
             "items": [{ "menuId": menu_id, "jumlah": 1 }],
             "metode": "qris",
         }))
+        .header("accept", "text/html")
         .await
         .assert_status(502)
         .assert_json_path(
@@ -319,6 +320,43 @@ async fn open_bill_cash_close_still_works_with_direct_order_schema(app: Applicat
         .assert_json_path("billCode", kode);
 
     assert_eq!(order_status(&order_code).await?, "dibayar");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn illegal_kitchen_transition_returns_json(app: Application) -> laravel::Result<()> {
+    let login = login_as_admin(&app).await?;
+    let (meja_id, _) = seed_meja("Meja Transisi Ilegal").await?;
+    let menu_id = seed_menu("Menu Transisi Ilegal", 20_000).await?;
+
+    let created = app
+        .post("/api/kasir/pesanan-langsung")
+        .with_cookies_from(&login)
+        .json(json!({
+            "tipe": "dine_in",
+            "mejaId": meja_id,
+            "items": [{ "menuId": menu_id, "jumlah": 1 }],
+            "metode": "tunai",
+        }))
+        .await;
+
+    created.assert_ok();
+
+    let kode = created.json()["kode"].as_str().expect("kode pesanan").to_owned();
+    let id = db::query!("SELECT id FROM pesanan WHERE kode = {kode}")
+        .select_one()
+        .await?
+        .expect("pesanan tersimpan")
+        .try_get::<i64>("id")?;
+
+    app.patch(format!("/api/dapur/pesanan/{id}/status"))
+        .with_cookies_from(&login)
+        .json(json!({ "status": "siap" }))
+        .header("accept", "text/html")
+        .await
+        .assert_status(422)
+        .assert_json_path("message", "Status pesanan hanya bisa berubah dari dibayar ke diproses.");
 
     Ok(())
 }

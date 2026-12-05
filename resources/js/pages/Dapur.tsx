@@ -385,6 +385,7 @@ export default function Dapur({ restaurantName }: Props) {
         source.onerror = () => setOnline(false);
         source.addEventListener('pesanan_baru', refresh);
         source.addEventListener('status_berubah', refresh);
+        source.addEventListener('terhubung', () => setOnline(true));
         source.addEventListener('ping', () => setOnline(true));
 
         return () => source.close();
