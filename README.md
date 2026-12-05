@@ -81,7 +81,9 @@ Belum ada berkas tangkapan layar halaman menu, pembayaran QRIS, dan layar dapur 
 
 ### Menguji Pembayaran QRIS Sandbox
 
-Isi `SUMOPOD_API_KEY` dan `SUMOPOD_WEBHOOK_SECRET` dari dashboard sandbox SumoPod, lalu gunakan `SUMOPOD_BASE_URL=https://api-pay-sandbox.sumopod.com`. Atur `QRIS_EXPIRY_MINUTES=15` atau sesuai kebutuhan. Daftarkan URL webhook publik yang mengarah ke `/api/sumopod/notifikasi`, misalnya melalui tunnel saat pengembangan lokal. Setelah itu, buat pesanan dari halaman menu dan selesaikan pembayaran di sandbox SumoPod.
+Kredensial SumoPod dapat diatur dari `/admin/pengaturan` pada bagian **Payment Gateway SumoPod**: mode Sandbox/Live, base URL API, API key, webhook signing secret, dan webhook token. Nilai secret disimpan di database, ditampilkan termasking, dan tidak pernah dikirim penuh ke frontend.
+
+Sebagai fallback untuk deployment lama, aplikasi tetap membaca `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, dan `SUMOPOD_WEBHOOK_SECRET` dari environment bila kolom terkait di database kosong. `QRIS_EXPIRY_MINUTES` tetap diatur dari environment. Daftarkan URL webhook publik yang ditampilkan di halaman pengaturan ke dashboard SumoPod. Setelah itu, buat pesanan dari halaman menu dan selesaikan pembayaran di sandbox SumoPod.
 
 ### Menyiapkan Printer Dapur
 
@@ -194,7 +196,7 @@ Jangan menyimpan kunci SumoPod, kata sandi, atau secret lain di repositori. Isi 
 - Gunakan server yang selalu hidup dan punya disk persisten. SQLite dan data aplikasi berada di `storage/app/database.sqlite`; foto menu berada di `storage/app/public/menu`. Hosting yang menghapus disk saat deploy atau mematikan proses saat idle tidak cocok.
 - Jalankan satu instance server untuk satu file SQLite, atau pastikan hanya satu proses yang menjadi penulis database. Cadangkan file database secara berkala ke penyimpanan terpisah.
 - Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang berbeda dari lokal, dan `APP_URL` ke alamat HTTPS publik.
-- Isi `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, `SUMOPOD_WEBHOOK_SECRET`, dan `QRIS_EXPIRY_MINUTES` dengan nilai production. Daftarkan URL webhook ke `https://domain-anda/api/sumopod/notifikasi` di dashboard SumoPod.
+- Atur kredensial SumoPod dari `/admin/pengaturan` atau isi `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, dan `SUMOPOD_WEBHOOK_SECRET` sebagai fallback. Atur `QRIS_EXPIRY_MINUTES` di environment. Daftarkan URL webhook ke `https://domain-anda/api/sumopod/notifikasi` di dashboard SumoPod.
 - Jalankan migrasi dari binary sebelum versi baru melayani permintaan: `./qr-order-meja migrate --force`. Migrasi Pesanan Langsung menambahkan `pesanan.tipe`, `pesanan.nama_pelanggan`, dan membuat `pesanan.meja_id` nullable untuk take away. Pada instalasi pertama, jalankan juga `./qr-order-meja db:seed --force` untuk membuat akun staf dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
 - Jalankan server di balik reverse proxy HTTPS dan process manager, lalu arahkan health check ke `/up`.
 - Pasang Chrome dengan `--kiosk-printing` di perangkat dapur agar tiket 80mm tercetak otomatis saat membuka `/dapur`.

@@ -58,6 +58,7 @@ mod tests {
             pajak_persen: pajak,
             service_persen: service,
             mode_pajak: mode.to_owned(),
+            ..Pengaturan::defaults()
         }
     }
 

@@ -6,6 +6,7 @@ use crate::actions::cash::record_cash_payment;
 use crate::actions::order_items::OrderLine;
 use crate::actions::orders::{self, OrderDraft};
 use crate::actions::payments;
+use crate::actions::sumopod_settings;
 use crate::config::SumoPod;
 use crate::models::Pengaturan;
 use crate::services::sumopod;
@@ -145,10 +146,10 @@ pub async fn store(Valid(input): Valid<DirectOrder>) -> laravel::Result<Json<Val
     }
 
     let config = laravel::config();
-    let sumopod = config.section::<SumoPod>();
-    let api_key = sumopod.api_key.clone().filter(|key| !key.trim().is_empty());
+    let sumopod = sumopod_settings::resolve().await?;
+    let api_key = sumopod.api_key.clone();
     let base_url = sumopod.base_url.clone();
-    let expiry_seconds = sumopod.qris_expiry_minutes.max(1) * 60;
+    let expiry_seconds = config.section::<SumoPod>().qris_expiry_minutes.max(1) * 60;
     let app_url = config.app.url.trim_end_matches('/').to_owned();
     let expires_at = now + expiry_seconds;
 

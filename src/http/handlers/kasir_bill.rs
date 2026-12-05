@@ -8,6 +8,7 @@ use crate::actions::cash::record_cash_payment;
 use crate::actions::menu_catalog::{MenuView, menu_catalog};
 use crate::actions::order_items::OrderLine;
 use crate::actions::orders::{self, OrderDraft};
+use crate::actions::sumopod_settings;
 use crate::config::SumoPod;
 use crate::models::Pengaturan;
 use crate::services::sumopod;
@@ -545,19 +546,15 @@ pub async fn close(Params(meja_id): Params<i64>, Valid(input): Valid<CloseBill>)
     }
 
     let config = laravel::config();
-    let sumopod_config = config.section::<SumoPod>();
-    let api_key = sumopod_config
-        .api_key
-        .clone()
-        .filter(|key| !key.trim().is_empty())
-        .ok_or_else(|| {
-            laravel::abort_with(
-                502,
-                "QRIS belum bisa dibuat karena kunci SumoPod belum diisi. Bill tetap terbuka, coba lagi atau bayar tunai.",
-            )
-        })?;
+    let sumopod_config = sumopod_settings::resolve().await?;
+    let api_key = sumopod_config.api_key.clone().ok_or_else(|| {
+        laravel::abort_with(
+            502,
+            "QRIS belum bisa dibuat karena kunci SumoPod belum diisi. Bill tetap terbuka, coba lagi atau bayar tunai.",
+        )
+    })?;
     let base_url = sumopod_config.base_url.clone();
-    let expiry_seconds = sumopod_config.qris_expiry_minutes.max(1) * 60;
+    let expiry_seconds = config.section::<SumoPod>().qris_expiry_minutes.max(1) * 60;
     let app_url = config.app.url.trim_end_matches('/').to_owned();
     let return_url = format!("{app_url}/kasir");
 

@@ -1,8 +1,13 @@
+use base64::Engine as _;
+use hmac::{Hmac, Mac};
 use laravel::db;
 use laravel::prelude::*;
 use serde_json::{Value, json};
+use sha2::Sha256;
 
-use crate::config::SumoPod;
+use crate::actions::sumopod_settings;
+
+type HmacSha256 = Hmac<Sha256>;
 
 #[derive(db::FromRow)]
 struct PaymentLookup {
@@ -97,6 +102,30 @@ fn mapped_order_status(status: &str) -> Option<&'static str> {
         "expired" | "expire" | "cancelled" | "canceled" | "failed" | "failure" | "gagal" => Some("kedaluwarsa"),
         _ => None,
     }
+}
+
+fn header_any<'a>(request: &'a Request, names: &[&str]) -> Option<&'a str> {
+    names.iter().find_map(|name| request.header(*name))
+}
+
+fn verify_signature(signature: &str, body: &[u8], secret: &str) -> bool {
+    let signature = signature.trim();
+    let signature = signature.strip_prefix("sha256=").unwrap_or(signature).trim();
+    let Ok(mut mac) = HmacSha256::new_from_slice(secret.as_bytes()) else {
+        return false;
+    };
+
+    mac.update(body);
+    let digest = mac.finalize().into_bytes();
+    let expected_hex = digest.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+
+    if constant_time_eq(&signature.to_ascii_lowercase(), &expected_hex) {
+        return true;
+    }
+
+    let expected_base64 = base64::engine::general_purpose::STANDARD.encode(digest);
+
+    constant_time_eq(signature, &expected_base64)
 }
 
 fn ignored(reason: &str) -> Json<Value> {
@@ -215,33 +244,62 @@ async fn handle_bill_notification(
 }
 
 pub async fn notifikasi(request: Request) -> laravel::Result<Json<Value>> {
-    let config = laravel::config();
-    let sumopod = config.section::<SumoPod>();
-    let secret = sumopod
-        .webhook_secret
-        .as_deref()
-        .filter(|secret| !secret.is_empty())
-        .ok_or_else(|| {
-            tracing::error!("SUMOPOD_WEBHOOK_SECRET belum diisi, notifikasi tidak bisa diverifikasi");
-            laravel::abort_with(503, "Verifikasi notifikasi belum dikonfigurasi.")
-        })?;
-    let provided = request
-        .header("x-webhook-secret")
-        .or_else(|| request.header("x-sumopod-webhook-secret"));
-
-    let Some(provided) = provided else {
-        tracing::warn!("Notifikasi SumoPod ditolak karena header secret tidak ada");
-        return Err(laravel::abort_with(401, "Notifikasi ditolak."));
-    };
-
-    if !constant_time_eq(provided, secret) {
-        tracing::warn!("Notifikasi SumoPod ditolak karena secret tidak cocok");
-        return Err(laravel::abort_with(401, "Notifikasi ditolak."));
-    }
-
+    let sumopod = sumopod_settings::resolve().await?;
+    let token_header = header_any(
+        &request,
+        &["x-webhook-token", "x-sumopod-webhook-token", "x-sumopod-token"],
+    );
+    let signature_header = header_any(&request, &["x-webhook-signature", "x-sumopod-signature", "x-signature"]);
+    let secret_header = header_any(&request, &["x-webhook-secret", "x-sumopod-webhook-secret"]);
     let body = request
         .content()
         .ok_or_else(|| laravel::abort_with(400, "Body notifikasi kosong."))?;
+    let mut methods = Vec::new();
+
+    if let Some(token) = sumopod.webhook_token.as_deref() {
+        let Some(provided) = token_header else {
+            tracing::warn!("Notifikasi SumoPod ditolak karena header token tidak ada");
+            return Err(laravel::abort_with(401, "Notifikasi ditolak."));
+        };
+
+        if !constant_time_eq(provided, token) {
+            tracing::warn!("Notifikasi SumoPod ditolak karena token tidak cocok");
+            return Err(laravel::abort_with(401, "Notifikasi ditolak."));
+        }
+
+        methods.push("token");
+    }
+
+    if let Some(secret) = sumopod.webhook_secret.as_deref() {
+        if let Some(signature) = signature_header {
+            if !verify_signature(signature, body, secret) {
+                tracing::warn!("Notifikasi SumoPod ditolak karena signature tidak cocok");
+                return Err(laravel::abort_with(401, "Notifikasi ditolak."));
+            }
+
+            methods.push("hmac");
+        } else if sumopod.webhook_token.is_none() {
+            let Some(provided) = secret_header else {
+                tracing::warn!("Notifikasi SumoPod ditolak karena header secret tidak ada");
+                return Err(laravel::abort_with(401, "Notifikasi ditolak."));
+            };
+
+            if !constant_time_eq(provided, secret) {
+                tracing::warn!("Notifikasi SumoPod ditolak karena secret tidak cocok");
+                return Err(laravel::abort_with(401, "Notifikasi ditolak."));
+            }
+
+            methods.push("secret");
+        }
+    }
+
+    if methods.is_empty() {
+        tracing::error!("Token atau signing secret webhook SumoPod belum diisi, notifikasi tidak bisa diverifikasi");
+        return Err(laravel::abort_with(503, "Verifikasi notifikasi belum dikonfigurasi."));
+    }
+
+    tracing::info!(method = %methods.join("+"), "Notifikasi SumoPod terverifikasi");
+
     let payload: Value = serde_json::from_slice(body).map_err(|error| {
         tracing::warn!(error = %error, "Body notifikasi SumoPod bukan JSON yang valid");
         laravel::abort_with(400, "Body notifikasi bukan JSON yang valid.")
