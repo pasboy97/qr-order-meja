@@ -9,8 +9,9 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 - Modifier menu: grup wajib atau opsional dengan batas pilihan, harga tambahan, dan snapshot pilihan pada setiap item pesanan.
 - Checkout pelanggan dengan catatan per item, upsell Menu Terkait, info pelanggan opsional, serta rincian pajak PB1 dan service charge.
 - Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur lengkap dengan modifier.
-- Pesanan Langsung Kasir: buat pesanan dine-in atau take away, bayar tunai atau QRIS di awal, langsung diteruskan ke dapur.
-- Open bill untuk kasir: buka bill per meja, tambah pesanan dengan modifier, lalu tutup dengan tunai atau QRIS.
+- Kasir berbasis mode: **Open Bill**, **Take Away**, dan **Bayar di Tempat**. Alurnya pilih mode, pilih menu, lalu pilih meja/pembayaran pada langkah terakhir.
+- Open Bill: pesan dulu dan bayar di akhir. Bill aktif ditampilkan ringkas dan bisa ditambah pesanan atau ditutup dengan tunai/QRIS.
+- Take Away dan Bayar di Tempat: bayar tunai atau QRIS di awal, lalu pesanan langsung diteruskan ke dapur.
 - Pembayaran mandiri dengan QRIS melalui SumoPod Managed Payment, lengkap dengan masa berlaku, status pembayaran, dan pembaruan status pesanan.
 - Login staf, kelola menu, kelola modifier, unggah foto menu, kelola meja, cetak QR meja, dan pengaturan toko.
 
@@ -115,9 +116,20 @@ Pesanan take away memakai `pesanan.meja_id = NULL`, `tipe = takeaway`, dan `nama
 1. Staf masuk di `/masuk`.
 2. Layar `/dapur` menampilkan pesanan baru, yang sedang diproses, dan yang siap, termasuk modifier dan catatan item, serta mencetak tiket sekali per pesanan.
 3. Staf mengubah status pesanan dari Baru ke Diproses, lalu ke Siap.
-4. Kasir dapat membuat Pesanan Langsung untuk dine-in atau take away. Pesanan tunai langsung masuk dapur sebagai dibayar; pesanan QRIS menunggu pembayaran lalu masuk dapur setelah webhook lunas.
-5. Kasir juga dapat membuka open bill per meja, menambah pesanan dengan modifier, lalu menutupnya dengan tunai atau QRIS. Pesanan open bill tetap masuk ke dapur dan dapat diproses sampai siap.
-6. Staf mengelola menu, foto, dan modifier di `/admin/menu`, meja beserta QR-nya di `/admin/meja`, serta nama toko dan komponen biaya di `/admin/pengaturan`.
+4. Kasir memilih mode **Open Bill**, **Take Away**, atau **Bayar di Tempat**. Selanjutnya kasir memilih menu dan modifier, lalu memilih meja atau nama pelanggan pada langkah terakhir.
+5. **Open Bill** menampilkan daftar bill aktif. Item baru otomatis masuk ke bill meja yang sama bila bill masih aktif, atau membuat bill baru. Bill ditutup dengan tunai atau QRIS.
+6. **Take Away** dan **Bayar di Tempat** dibayar di awal. Tunai langsung diteruskan ke dapur; QRIS menunggu pembayaran lalu masuk dapur setelah webhook lunas.
+7. Staf mengelola menu, foto, dan modifier di `/admin/menu`, meja beserta QR-nya di `/admin/meja`, serta nama toko dan komponen biaya di `/admin/pengaturan`.
+
+### Mode Kasir
+
+Alur utama Kasir selalu: pilih mode, pilih menu dan modifier, periksa ringkasan, lalu pilih meja atau pembayaran pada langkah terakhir.
+
+- **Open Bill**: pesanan masuk dapur sebelum dibayar. Daftar bill aktif menampilkan meja, total berjalan, dan jumlah pesanan. Item baru otomatis ditambahkan ke bill meja yang masih aktif, atau membuat bill baru bila belum ada. Bill ditutup dengan tunai atau QRIS.
+- **Take Away**: tanpa meja, nama pelanggan opsional, lalu bayar tunai atau QRIS di awal.
+- **Bayar di Tempat**: pilih meja pada langkah terakhir, lalu bayar tunai atau QRIS di awal. Pesanan ini tidak digabung ke open bill meski meja sedang punya bill aktif.
+
+Ringkasan harian dan daftar pesanan hari ini tetap tersedia di bawah alur transaksi agar tidak mengganggu proses input.
 
 ## Variabel Lingkungan
 

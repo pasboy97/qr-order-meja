@@ -3,8 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { PageHeader } from '../components/PageHeader';
-import { DirectOrderPanel } from '../components/kasir/DirectOrderPanel';
-import { OpenBillPanel } from '../components/kasir/OpenBillPanel';
+import { KasirWorkspace } from '../components/kasir/KasirWorkspace';
 import { PrintReceipt, modifierLabel, paymentLabel } from '../components/kasir/PrintReceipt';
 import type { ReceiptItem, ReceiptOrder } from '../components/kasir/PrintReceipt';
 import { Button } from '../components/ui/Button';
@@ -89,8 +88,15 @@ export default function Kasir({ restaurantName, pengaturan }: Props) {
             <PageHeader
                 eyebrow="Kasir"
                 title="Kasir"
-                description="Buat pesanan langsung, konfirmasi pembayaran tunai, cetak struk, dan kelola open bill."
+                description="Pilih mode Open Bill, Take Away, atau Bayar di Tempat. Ringkasan harian ada di bawah alur transaksi."
             />
+
+            <KasirWorkspace restaurantName={restaurantName} pengaturan={pengaturan} onChanged={loadOrders} />
+
+            <div className="border-t border-line pt-5">
+                <h2 className="text-xl font-bold">Pesanan hari ini</h2>
+                <p className="text-sm text-muted">Ringkasan pembayaran dan daftar pesanan yang masuk hari ini.</p>
+            </div>
 
             <section aria-label="Ringkasan hari ini" className="grid gap-4 sm:grid-cols-2">
                 <Card>
@@ -106,10 +112,6 @@ export default function Kasir({ restaurantName, pengaturan }: Props) {
                     </CardContent>
                 </Card>
             </section>
-
-            <DirectOrderPanel restaurantName={restaurantName} pengaturan={pengaturan} onChanged={loadOrders} />
-
-            <OpenBillPanel onChanged={loadOrders} />
 
             {error && (
                 <div
