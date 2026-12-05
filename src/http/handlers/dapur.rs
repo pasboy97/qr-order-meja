@@ -94,23 +94,21 @@ pub struct UpdateStatus {
     status: String,
 }
 
-fn kitchen_window() -> laravel::Result<(i64, i64, i64)> {
+fn kitchen_window() -> laravel::Result<(i64, i64)> {
     let now = laravel::now();
     let start = now.start_of_day()?.timestamp().as_second();
-    let one_hour_ago = now.timestamp().as_second() - 3_600;
 
-    Ok((start, start + 86_400, one_hour_ago))
+    Ok((start, start + 86_400))
 }
 
 async fn active_states() -> laravel::Result<HashMap<i64, String>> {
-    let (start, end, one_hour_ago) = kitchen_window()?;
+    let (start, end) = kitchen_window()?;
     let rows = db::query!(
         "SELECT id, status
          FROM pesanan
          WHERE status IN ('dibayar', 'diproses', 'siap')
            AND dibuat_pada >= {start}
            AND dibuat_pada < {end}
-           AND (status <> 'siap' OR dibuat_pada >= {one_hour_ago})
          ORDER BY dibuat_pada ASC, id ASC"
     )
     .select_as::<StateRow>()
@@ -120,7 +118,7 @@ async fn active_states() -> laravel::Result<HashMap<i64, String>> {
 }
 
 async fn kitchen_orders() -> laravel::Result<Vec<KitchenOrder>> {
-    let (start, end, one_hour_ago) = kitchen_window()?;
+    let (start, end) = kitchen_window()?;
     let rows = db::query!(
         "SELECT p.id, p.kode, p.status, p.total, m.nama AS meja_nama,
                 p.dibuat_pada, p.dicetak_pada
@@ -129,7 +127,6 @@ async fn kitchen_orders() -> laravel::Result<Vec<KitchenOrder>> {
          WHERE p.status IN ('dibayar', 'diproses', 'siap')
            AND p.dibuat_pada >= {start}
            AND p.dibuat_pada < {end}
-           AND (p.status <> 'siap' OR p.dibuat_pada >= {one_hour_ago})
          ORDER BY p.dibuat_pada ASC, p.id ASC"
     )
     .select_as::<OrderRow>()
