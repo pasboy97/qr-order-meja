@@ -10,7 +10,12 @@ void createInertiaApp({
         color: '#2563EB',
     },
     layout: (name) => {
-        if (name === 'Dapur' || name === 'Kasir' || name === 'Antar' || (name.startsWith('Admin/') && name !== 'Admin/MejaQr')) {
+        if (
+            name === 'Dapur' ||
+            name === 'Kasir' ||
+            name === 'Antar' ||
+            (name.startsWith('Admin/') && name !== 'Admin/MejaQr')
+        ) {
             return StaffLayout;
         }
 

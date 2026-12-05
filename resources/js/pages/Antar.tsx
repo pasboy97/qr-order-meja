@@ -149,9 +149,7 @@ export default function Antar() {
                                     {order.items.map((item) => (
                                         <li key={item.name} className="flex justify-between gap-3">
                                             <span className="text-ink">
-                                                <span className="font-semibold text-primary-700">
-                                                    {item.quantity}x
-                                                </span>{' '}
+                                                <span className="font-semibold text-primary-700">{item.quantity}x</span>{' '}
                                                 {item.name}
                                             </span>
                                         </li>

@@ -100,7 +100,7 @@ async fn active_states() -> laravel::Result<HashMap<i64, String>> {
     let rows = db::query!(
         "SELECT id, status
          FROM pesanan
-         WHERE status IN ('dibayar', 'diproses', 'siap')
+         WHERE status IN ('open_bill', 'dibayar', 'diproses', 'siap')
            AND dibuat_pada >= {start}
            AND dibuat_pada < {end}
          ORDER BY dibuat_pada ASC, id ASC"
@@ -118,7 +118,7 @@ async fn kitchen_orders() -> laravel::Result<Vec<KitchenOrder>> {
                 p.dibuat_pada, p.dicetak_pada
          FROM pesanan p
          JOIN meja m ON m.id = p.meja_id
-         WHERE p.status IN ('dibayar', 'diproses', 'siap')
+         WHERE p.status IN ('open_bill', 'dibayar', 'diproses', 'siap')
            AND p.dibuat_pada >= {start}
            AND p.dibuat_pada < {end}
          ORDER BY p.dibuat_pada ASC, p.id ASC"
@@ -180,7 +180,7 @@ pub async fn update_status(
     let current: String = row.try_get("status")?;
 
     let next = match current.as_str() {
-        "dibayar" => "diproses",
+        "open_bill" | "dibayar" => "diproses",
         "diproses" => "siap",
         "siap" => {
             return Err(laravel::abort_with(

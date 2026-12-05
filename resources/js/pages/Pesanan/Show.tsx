@@ -31,6 +31,7 @@ function formatClock(timestamp: number): string {
 
 const ORDER_STATUSES: ReadonlyArray<OrderStatus> = [
     'menunggu_pembayaran',
+    'open_bill',
     'dibayar',
     'diproses',
     'siap',
@@ -94,6 +95,15 @@ function Notice({ icon: Icon, title, message, tone }: NoticeProps) {
 
 function StatusSummary({ status, tableName }: { status: OrderStatus; tableName: string }) {
     switch (status) {
+        case 'open_bill':
+            return (
+                <Notice
+                    icon={CheckCircle2}
+                    tone="primary"
+                    title="Bill terbuka"
+                    message="Pesanan sudah diteruskan ke dapur. Pembayaran dilakukan di kasir setelah selesai makan."
+                />
+            );
         case 'dibayar':
             return (
                 <Notice
@@ -122,14 +132,7 @@ function StatusSummary({ status, tableName }: { status: OrderStatus; tableName: 
                 />
             );
         case 'diantar':
-            return (
-                <Notice
-                    icon={CheckCircle2}
-                    tone="success"
-                    title="Sudah diantar"
-                    message="Sudah diantar ke meja."
-                />
-            );
+            return <Notice icon={CheckCircle2} tone="success" title="Sudah diantar" message="Sudah diantar ke meja." />;
         case 'kedaluwarsa':
             return (
                 <Notice

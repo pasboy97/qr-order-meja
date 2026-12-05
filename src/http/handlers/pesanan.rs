@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use laravel::db;
@@ -9,50 +8,26 @@ use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::task;
 use laravel::time::ToSpan;
-use qrcode::QrCode;
-use qrcode::render::svg;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::actions::order_items::{OrderLine, generate_order_code, insert_items, resolve_items, validate_lines};
 use crate::config::SumoPod;
 use crate::services::sumopod::{self, CreatedPayment};
+use crate::support::qr;
 
-const MAX_ITEMS: usize = 30;
-const MAX_QUANTITY: i64 = 20;
 const PING_INTERVAL: Duration = Duration::from_secs(25);
 
 #[laravel::input]
 #[serde(rename_all = "camelCase")]
 struct NewOrder {
     token_meja: String,
-    items: Vec<NewOrderItem>,
-}
-
-#[laravel::input]
-#[serde(rename_all = "camelCase")]
-struct NewOrderItem {
-    menu_id: i64,
-    jumlah: i64,
+    items: Vec<OrderLine>,
 }
 
 #[derive(db::FromRow)]
 struct MejaRow {
     id: i64,
-}
-
-#[derive(db::FromRow)]
-struct MenuRow {
-    nama: String,
-    harga: i64,
-    tersedia: i64,
-    disembunyikan: i64,
-}
-
-struct ResolvedItem {
-    menu_id: i64,
-    nama: String,
-    harga: i64,
-    jumlah: i64,
 }
 
 #[derive(db::FromRow)]
@@ -82,18 +57,6 @@ struct PaymentRow {
     fee: Option<i64>,
     status_sumopod: String,
     kedaluwarsa_pada: i64,
-}
-
-fn payment_qr_svg(value: &str) -> laravel::Result<String> {
-    let code = QrCode::new(value.as_bytes())
-        .map_err(|error| laravel::Error::msg(format!("QR pembayaran gagal dibuat: {error}")))?;
-
-    Ok(code
-        .render::<svg::Color>()
-        .min_dimensions(240, 240)
-        .dark_color(svg::Color("#0F172A"))
-        .light_color(svg::Color("#FFFFFF"))
-        .build())
 }
 
 async fn store_payment(pesanan_id: i64, payment: &CreatedPayment) -> laravel::Result<()> {
@@ -211,7 +174,7 @@ pub async fn show(Params(kode): Params<String>) -> laravel::Result<Page> {
     let payment_fee = payment.as_ref().and_then(|payment| payment.fee);
     let qr_source = payment_link_url.as_deref();
     let qr_svg = match qr_source {
-        Some(source) => match payment_qr_svg(source) {
+        Some(source) => match qr::svg(source) {
             Ok(svg) => Some(svg),
             Err(error) => {
                 tracing::warn!(kode = %order.kode, error = %error, "QR pembayaran gagal dibuat");
@@ -291,34 +254,7 @@ pub async fn stream(Params(kode): Params<String>) -> laravel::Result<EventStream
 
 pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
     let input: NewOrder = request.parse()?;
-
-    if input.items.is_empty() {
-        return Err(invalid_order("Keranjang masih kosong. Pilih menu dulu."));
-    }
-
-    if input.items.len() > MAX_ITEMS {
-        return Err(invalid_order(format!("Satu pesanan maksimal {MAX_ITEMS} baris item.")));
-    }
-
-    let mut seen = HashSet::with_capacity(input.items.len());
-
-    for item in &input.items {
-        if item.menu_id <= 0 {
-            return Err(invalid_order(
-                "Ada menu yang tidak valid di keranjang. Muat ulang halaman lalu coba lagi.",
-            ));
-        }
-
-        if !(1..=MAX_QUANTITY).contains(&item.jumlah) {
-            return Err(invalid_order(format!(
-                "Jumlah setiap item harus antara 1 sampai {MAX_QUANTITY}."
-            )));
-        }
-
-        if !seen.insert(item.menu_id) {
-            return Err(invalid_order("Setiap menu hanya boleh muncul satu kali di keranjang."));
-        }
-    }
+    validate_lines(&input.items)?;
 
     let now = laravel::now();
     let now_seconds = now.timestamp().as_second();
@@ -341,59 +277,8 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
         .await?
         .ok_or_else(|| invalid_order("Meja tidak ditemukan. Minta bantuan staf."))?;
 
-        let mut resolved = Vec::with_capacity(input.items.len());
-        let mut total = 0_i64;
-
-        for item in &input.items {
-            let menu_id = item.menu_id;
-            let menu = db::query!(
-                tx,
-                "SELECT nama, harga, tersedia, disembunyikan FROM menu WHERE id = {menu_id}"
-            )
-            .select_one_as::<MenuRow>()
-            .await?
-            .ok_or_else(|| {
-                invalid_order("Menu di keranjang tidak ditemukan. Muat ulang halaman lalu coba lagi.")
-            })?;
-
-            if menu.disembunyikan != 0 {
-                return Err(invalid_order(format!(
-                    "Menu {} tidak lagi tersedia. Hapus dari keranjang lalu coba lagi.",
-                    menu.nama
-                )));
-            }
-
-            if menu.tersedia == 0 {
-                return Err(invalid_order(format!(
-                    "Menu {} sedang habis. Hapus dari keranjang lalu coba lagi.",
-                    menu.nama
-                )));
-            }
-
-            total += menu.harga * item.jumlah;
-            resolved.push(ResolvedItem {
-                menu_id,
-                nama: menu.nama,
-                harga: menu.harga,
-                jumlah: item.jumlah,
-            });
-        }
-
-        let kode = loop {
-            let suffix = laravel::str::random(4).to_uppercase();
-            let candidate = format!("QRM-{date}-{suffix}");
-            let candidate_ref = candidate.as_str();
-            let exists = db::query!(
-                tx,
-                "SELECT 1 FROM pesanan WHERE kode = {candidate_ref}"
-            )
-            .select_one()
-            .await?;
-
-            if exists.is_none() {
-                break candidate;
-            }
-        };
+        let (resolved, total) = resolve_items(tx, &input.items).await?;
+        let kode = generate_order_code(tx, &date).await?;
 
         let meja_id = meja.id;
         let kode_db = kode.as_str();
@@ -407,20 +292,7 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
         .await?
         .ok_or_else(|| laravel::Error::msg("ID pesanan tidak diterima dari database."))?;
 
-        for item in resolved {
-            let menu_id = item.menu_id;
-            let nama_menu = item.nama.as_str();
-            let harga = item.harga;
-            let jumlah = item.jumlah;
-
-            db::query!(
-                tx,
-                "INSERT INTO item_pesanan (pesanan_id, menu_id, nama_menu, harga, jumlah)
-                 VALUES ({pesanan_id}, {menu_id}, {nama_menu}, {harga}, {jumlah})"
-            )
-            .insert()
-            .await?;
-        }
+        insert_items(tx, pesanan_id, resolved).await?;
 
         let placeholder_id = kode_db;
         let empty_qr = "";

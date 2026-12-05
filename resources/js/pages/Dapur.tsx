@@ -14,7 +14,7 @@ interface Props {
     restaurantName: string;
 }
 
-type KitchenStatus = 'dibayar' | 'diproses' | 'siap';
+type KitchenStatus = 'open_bill' | 'dibayar' | 'diproses' | 'siap';
 
 interface OrderItem {
     name: string;
@@ -34,7 +34,8 @@ interface KitchenOrder {
 }
 
 interface KitchenColumnDefinition {
-    status: KitchenStatus;
+    key: string;
+    statuses: KitchenStatus[];
     title: string;
     hint: string;
     empty: string;
@@ -43,21 +44,24 @@ interface KitchenColumnDefinition {
 
 const columns: KitchenColumnDefinition[] = [
     {
-        status: 'dibayar',
+        key: 'baru',
+        statuses: ['open_bill', 'dibayar'],
         title: 'Baru',
-        hint: 'Sudah dibayar, menunggu dimasak.',
+        hint: 'Sudah dibayar atau open bill, menunggu dimasak.',
         empty: 'Belum ada pesanan masuk.',
-        emptyHint: 'Pesanan muncul di sini setelah pembayaran diterima.',
+        emptyHint: 'Pesanan muncul di sini setelah dibayar atau bill dibuka.',
     },
     {
-        status: 'diproses',
+        key: 'diproses',
+        statuses: ['diproses'],
         title: 'Diproses',
         hint: 'Sedang dimasak di dapur.',
         empty: 'Tidak ada pesanan diproses.',
         emptyHint: 'Tekan "Mulai Proses" pada pesanan baru.',
     },
     {
-        status: 'siap',
+        key: 'siap',
+        statuses: ['siap'],
         title: 'Siap',
         hint: 'Menunggu diantar ke meja.',
         empty: 'Belum ada pesanan siap.',
@@ -66,6 +70,7 @@ const columns: KitchenColumnDefinition[] = [
 ];
 
 const nextStatus: Partial<Record<KitchenStatus, KitchenStatus>> = {
+    open_bill: 'diproses',
     dibayar: 'diproses',
     diproses: 'siap',
 };
@@ -168,12 +173,12 @@ interface KitchenColumnProps {
 function KitchenColumn({ column, orders, recentId, advancingId, onAdvance, onPrint }: KitchenColumnProps) {
     return (
         <section
-            aria-labelledby={`kolom-${column.status}`}
+            aria-labelledby={`kolom-${column.key}`}
             className="flex min-h-[18rem] min-w-0 flex-col rounded-card border border-line bg-surface md:min-h-0"
         >
             <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                 <div>
-                    <h2 id={`kolom-${column.status}`} className="text-lg font-bold">
+                    <h2 id={`kolom-${column.key}`} className="text-lg font-bold">
                         {column.title}
                     </h2>
                     <p className="text-xs text-muted">{column.hint}</p>
@@ -248,7 +253,11 @@ function PrintTicket({ order, restaurantName }: { order: KitchenOrder; restauran
                 <span>Total</span>
                 <span>{formatRupiah(order.total)}</span>
             </p>
-            <p className="print-ticket-footer">Sudah dibayar. Proses sesuai urutan masuk.</p>
+            <p className="print-ticket-footer">
+                {order.status === 'open_bill'
+                    ? 'Open bill. Proses sesuai urutan masuk.'
+                    : 'Sudah dibayar. Proses sesuai urutan masuk.'}
+            </p>
         </article>
     );
 }
@@ -387,7 +396,7 @@ export default function Dapur({ restaurantName }: Props) {
 
     const groupedOrders = columns.map((column) => ({
         column,
-        orders: orders.filter((order) => order.status === column.status),
+        orders: orders.filter((order) => column.statuses.includes(order.status)),
     }));
 
     return (
@@ -396,7 +405,8 @@ export default function Dapur({ restaurantName }: Props) {
                 <div>
                     <h1 className="text-xl font-bold sm:text-2xl">Layar Dapur</h1>
                     <p className="text-sm text-muted">
-                        Pesanan yang sudah dibayar masuk ke kolom Baru. Klik Cetak untuk tiket kertas 80mm.
+                        Pesanan yang sudah dibayar atau open bill masuk ke kolom Baru. Klik Cetak untuk tiket kertas
+                        80mm.
                     </p>
                 </div>
                 <ConnectionBadge online={online} />
@@ -426,7 +436,7 @@ export default function Dapur({ restaurantName }: Props) {
             <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-3">
                 {groupedOrders.map(({ column, orders: columnOrders }) => (
                     <KitchenColumn
-                        key={column.status}
+                        key={column.key}
                         column={column}
                         orders={columnOrders}
                         recentId={recentId}

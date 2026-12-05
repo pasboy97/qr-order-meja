@@ -1,13 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import {
-    ClipboardList,
-    CookingPot,
-    HandPlatter,
-    LayoutGrid,
-    LogOut,
-    UtensilsCrossed,
-    Wallet,
-} from 'lucide-react';
+import { ClipboardList, CookingPot, HandPlatter, LayoutGrid, LogOut, UtensilsCrossed, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Button } from '../components/ui/Button';

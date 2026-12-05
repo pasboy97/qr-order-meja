@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
+use crate::actions::cash::record_cash_payment;
 use crate::support::day::today_window;
 
 #[derive(db::FromRow)]
@@ -49,10 +50,14 @@ async fn kasir_orders() -> laravel::Result<Vec<KasirOrder>> {
     let (start, end) = today_window()?;
     let rows = db::query!(
         "SELECT p.id, p.kode, p.status, p.total, p.dibuat_pada,
-                m.nama AS meja_nama, pb.status_sumopod AS payment_status
+                m.nama AS meja_nama,
+                COALESCE(pb.status_sumopod, bill_pb.status_sumopod) AS payment_status
          FROM pesanan p
          JOIN meja m ON m.id = p.meja_id
          LEFT JOIN pembayaran pb ON pb.pesanan_id = p.id
+         LEFT JOIN pembayaran bill_pb ON bill_pb.id = (
+             SELECT id FROM pembayaran WHERE bill_id = p.bill_id ORDER BY id DESC LIMIT 1
+         )
          WHERE p.dibuat_pada >= {start}
            AND p.dibuat_pada < {end}
          ORDER BY p.dibuat_pada DESC, p.id DESC"
@@ -92,7 +97,7 @@ pub async fn page() -> Page {
     head::merge(
         Head::new()
             .title("Kasir")
-            .description("Konfirmasi pembayaran tunai dan cetak struk pesanan hari ini."),
+            .description("Konfirmasi pembayaran tunai, cetak struk, dan kelola open bill per meja."),
     );
 
     inertia::render("Kasir", props! {})
@@ -116,10 +121,7 @@ pub async fn cash(Params(pesanan_id): Params<i64>) -> laravel::Result<Json<serde
     }
 
     let total = order.total;
-    let cash_id = format!("TUNAI-{}", order.kode);
-    let cash_id_ref = cash_id.as_str();
-    let status = "tunai";
-    let empty_qr = "";
+    let kode = order.kode;
     let now = laravel::now().timestamp().as_second();
 
     db::transaction(async |tx| {
@@ -139,39 +141,7 @@ pub async fn cash(Params(pesanan_id): Params<i64>) -> laravel::Result<Json<serde
             ));
         }
 
-        let payment_updated = db::query!(
-            tx,
-            "UPDATE pembayaran
-             SET sumopod_order_id = {cash_id_ref},
-                 payment_id = NULL,
-                 payment_link_url = NULL,
-                 qr_url = {empty_qr},
-                 amount_gross = {total},
-                 fee = 0,
-                 net_amount = {total},
-                 nominal = {total},
-                 status_sumopod = {status},
-                 expires_at = NULL,
-                 kedaluwarsa_pada = {now},
-                 transaksi_id = NULL
-             WHERE pesanan_id = {pesanan_id}"
-        )
-        .update()
-        .await?;
-
-        if payment_updated == 0 {
-            db::query!(
-                tx,
-                "INSERT INTO pembayaran
-                    (pesanan_id, sumopod_order_id, transaksi_id, qr_url, nominal, status_sumopod,
-                     kedaluwarsa_pada, payment_id, payment_link_url, amount_gross, fee, net_amount, expires_at)
-                 VALUES
-                    ({pesanan_id}, {cash_id_ref}, NULL, {empty_qr}, {total}, {status},
-                     {now}, NULL, NULL, {total}, 0, {total}, NULL)"
-            )
-            .insert()
-            .await?;
-        }
+        record_cash_payment(tx, pesanan_id, None, &kode, total, now).await?;
 
         Ok(())
     })

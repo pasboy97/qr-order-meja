@@ -7,13 +7,14 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 - Order makanan lewat scan QR meja. Setiap meja punya token dan QR unik yang membuka menu dengan nama meja sudah terisi.
 - Menu digital interaktif per kategori, dengan keranjang, ubah jumlah, total rupiah, dan penanda menu habis.
 - Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur.
+- Open bill untuk kasir: buka bill per meja, tambah pesanan yang langsung diteruskan ke dapur, lalu tutup dengan tunai atau QRIS.
 - Pembayaran mandiri dengan QRIS melalui SumoPod Managed Payment, lengkap dengan masa berlaku, status pembayaran, dan pembaruan status pesanan.
 - Login staf, kelola menu, kelola meja, dan cetak QR meja.
 
 ## Peran Staf
 
 - `admin`: membuka Dapur, Kasir, Antar, Kelola Menu, dan Kelola Meja.
-- `kasir`: membuka Kasir untuk konfirmasi pembayaran tunai dan cetak struk.
+- `kasir`: membuka Kasir untuk konfirmasi pembayaran tunai, mencetak struk, dan mengelola open bill per meja termasuk penutupan dengan tunai atau QRIS.
 - `pramusaji`: membuka Antar untuk menandai pesanan siap sebagai sudah diantar.
 
 Akun dibuat dari `ADMIN_EMAIL`, `KASIR_EMAIL`, dan `PRAMUSAJI_EMAIL` saat seeder dijalankan. Pengguna yang sudah login tetapi tidak berhak atas suatu halaman diarahkan ke halaman utama perannya.
@@ -96,7 +97,8 @@ Buka `/dapur` di perangkat dapur, lalu jalankan Chrome dengan opsi `--kiosk-prin
 1. Staf masuk di `/masuk`.
 2. Layar `/dapur` menampilkan pesanan baru, yang sedang diproses, dan yang siap, serta mencetak tiket sekali per pesanan.
 3. Staf mengubah status pesanan dari Baru ke Diproses, lalu ke Siap.
-4. Staf mengelola menu di `/admin/menu` dan meja beserta QR-nya di `/admin/meja`.
+4. Kasir dapat membuka open bill per meja, menambah pesanan, lalu menutupnya dengan tunai atau QRIS. Pesanan open bill tetap masuk ke dapur dan dapat diproses sampai siap.
+5. Staf mengelola menu di `/admin/menu` dan meja beserta QR-nya di `/admin/meja`.
 
 ## Variabel Lingkungan
 

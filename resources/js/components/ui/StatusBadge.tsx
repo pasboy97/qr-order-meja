@@ -2,6 +2,7 @@ import { cn } from './cn';
 
 export type OrderStatus =
     | 'menunggu_pembayaran'
+    | 'open_bill'
     | 'dibayar'
     | 'diproses'
     | 'siap'
@@ -11,6 +12,11 @@ export type OrderStatus =
 const statusStyles: Record<OrderStatus, { label: string; className: string; dotClassName: string }> = {
     menunggu_pembayaran: {
         label: 'Menunggu pembayaran',
+        className: 'border-warning/30 bg-warning/10 text-warning-strong',
+        dotClassName: 'bg-warning',
+    },
+    open_bill: {
+        label: 'Open Bill',
         className: 'border-warning/30 bg-warning/10 text-warning-strong',
         dotClassName: 'bg-warning',
     },

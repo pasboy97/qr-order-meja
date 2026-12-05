@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { PageHeader } from '../components/PageHeader';
+import { OpenBillPanel } from '../components/kasir/OpenBillPanel';
 import { Button } from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -45,7 +46,9 @@ function paymentLabel(order: KasirOrder): string {
         case 'expired':
             return 'Kedaluwarsa';
         default:
-            return order.status === 'menunggu_pembayaran' ? 'Belum dibayar' : 'Belum tercatat';
+            return order.status === 'menunggu_pembayaran' || order.status === 'open_bill'
+                ? 'Belum dibayar'
+                : 'Belum tercatat';
     }
 }
 
@@ -150,9 +153,7 @@ export default function Kasir({ restaurantName }: Props) {
         }
     }
 
-    const paidOrders = orders.filter(
-        (order) => order.paymentStatus === 'paid' || order.paymentStatus === 'tunai',
-    );
+    const paidOrders = orders.filter((order) => order.paymentStatus === 'paid' || order.paymentStatus === 'tunai');
     const paidTotal = paidOrders.reduce((sum, order) => sum + order.total, 0);
 
     return (
@@ -160,7 +161,7 @@ export default function Kasir({ restaurantName }: Props) {
             <PageHeader
                 eyebrow="Kasir"
                 title="Kasir"
-                description="Konfirmasi pembayaran tunai dan cetak struk pesanan hari ini."
+                description="Konfirmasi pembayaran tunai, cetak struk, dan kelola open bill per meja."
             />
 
             <section aria-label="Ringkasan hari ini" className="grid gap-4 sm:grid-cols-2">
@@ -177,6 +178,8 @@ export default function Kasir({ restaurantName }: Props) {
                     </CardContent>
                 </Card>
             </section>
+
+            <OpenBillPanel onChanged={loadOrders} />
 
             {error && (
                 <div
@@ -221,9 +224,7 @@ export default function Kasir({ restaurantName }: Props) {
                                     {order.items.map((item) => (
                                         <li key={item.name} className="flex justify-between gap-3">
                                             <span className="text-ink">
-                                                <span className="font-semibold text-primary-700">
-                                                    {item.quantity}x
-                                                </span>{' '}
+                                                <span className="font-semibold text-primary-700">{item.quantity}x</span>{' '}
                                                 {item.name}
                                             </span>
                                             <span className="text-muted">
@@ -240,11 +241,7 @@ export default function Kasir({ restaurantName }: Props) {
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            onClick={() => setReceipt(order)}
-                                        >
+                                        <Button variant="secondary" size="sm" onClick={() => setReceipt(order)}>
                                             <Printer className="size-4" aria-hidden />
                                             Cetak struk
                                         </Button>

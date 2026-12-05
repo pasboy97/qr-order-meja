@@ -14,6 +14,21 @@ struct PaymentLookup {
     status_pesanan: String,
 }
 
+#[derive(db::FromRow)]
+struct BillLookup {
+    id: i64,
+    kode: String,
+    status: String,
+}
+
+#[derive(db::FromRow)]
+struct BillPaymentLookup {
+    id: i64,
+    nominal: i64,
+    amount_gross: Option<i64>,
+    net_amount: Option<i64>,
+}
+
 fn constant_time_eq(left: &str, right: &str) -> bool {
     let left = left.as_bytes();
     let right = right.as_bytes();
@@ -88,6 +103,117 @@ fn ignored(reason: &str) -> Json<Value> {
     Json(json!({ "status": "ignored", "reason": reason }))
 }
 
+async fn handle_bill_notification(
+    bill: BillLookup,
+    amount: i64,
+    status: &str,
+    order_status: &str,
+    transaction_id: Option<&str>,
+    now: i64,
+) -> laravel::Result<Json<Value>> {
+    if bill.status != "open" {
+        tracing::info!(bill = %bill.kode, "Notifikasi SumoPod untuk bill yang sudah ditutup");
+        return Ok(ignored("sudah_diproses"));
+    }
+
+    let bill_id = bill.id;
+    let payment = db::query!(
+        "SELECT id, nominal, amount_gross, net_amount
+         FROM pembayaran
+         WHERE bill_id = {bill_id}
+         ORDER BY id DESC
+         LIMIT 1"
+    )
+    .select_one_as::<BillPaymentLookup>()
+    .await?;
+
+    let Some(payment) = payment else {
+        tracing::warn!(bill = %bill.kode, "Notifikasi SumoPod untuk bill tanpa pembayaran");
+        return Ok(ignored("pembayaran"));
+    };
+
+    let nominal_matches =
+        amount == payment.nominal || payment.amount_gross == Some(amount) || payment.net_amount == Some(amount);
+
+    if !nominal_matches {
+        tracing::warn!(
+            bill = %bill.kode,
+            expected = payment.nominal,
+            expected_gross = ?payment.amount_gross,
+            expected_net = ?payment.net_amount,
+            received = amount,
+            "Nominal notifikasi bill tidak cocok, notifikasi diabaikan"
+        );
+        return Ok(ignored("nominal"));
+    }
+
+    let payment_id = payment.id;
+
+    if order_status != "dibayar" {
+        let status_sumopod = status;
+        db::query!(
+            "UPDATE pembayaran
+             SET status_sumopod = {status_sumopod},
+                 transaksi_id = COALESCE({transaction_id}, transaksi_id)
+             WHERE id = {payment_id}"
+        )
+        .update()
+        .await?;
+
+        tracing::info!(bill = %bill.kode, status = %status, "Pembayaran QRIS bill tidak lunas, bill tetap terbuka");
+        return Ok(ignored("bill_tetap_terbuka"));
+    }
+
+    let closed = db::transaction(async |tx| {
+        let closed = db::query!(
+            tx,
+            "UPDATE bill
+             SET status = 'closed', ditutup_pada = {now}
+             WHERE id = {bill_id} AND status = 'open'"
+        )
+        .update()
+        .await?;
+
+        if closed == 0 {
+            return Ok(0);
+        }
+
+        db::query!(
+            tx,
+            "UPDATE pesanan
+             SET status = CASE WHEN status = 'open_bill' THEN 'dibayar' ELSE status END,
+                 dibayar_pada = COALESCE(dibayar_pada, {now})
+             WHERE bill_id = {bill_id}"
+        )
+        .update()
+        .await?;
+
+        let status_sumopod = status;
+        db::query!(
+            tx,
+            "UPDATE pembayaran
+             SET status_sumopod = {status_sumopod},
+                 transaksi_id = COALESCE({transaction_id}, transaksi_id)
+             WHERE id = {payment_id}"
+        )
+        .update()
+        .await?;
+
+        Ok(closed)
+    })
+    .await?;
+
+    if closed == 0 {
+        return Ok(ignored("sudah_diproses"));
+    }
+
+    Ok(Json(json!({
+        "status": "ok",
+        "bill": bill.kode,
+        "order_status": "dibayar",
+    })))
+}
+
 pub async fn notifikasi(request: Request) -> laravel::Result<Json<Value>> {
     let config = laravel::config();
     let sumopod = config.section::<SumoPod>();
@@ -142,6 +268,17 @@ pub async fn notifikasi(request: Request) -> laravel::Result<Json<Value>> {
         return Ok(ignored("status"));
     };
 
+    let transaction_id = text_field(&payload, &["transaction_id", "trx_id", "payment_id"]);
+    let now = laravel::now().timestamp().as_second();
+
+    let bill = db::query!("SELECT id, kode, status FROM bill WHERE kode = {order_id}")
+        .select_one_as::<BillLookup>()
+        .await?;
+
+    if let Some(bill) = bill {
+        return handle_bill_notification(bill, amount, &status, order_status, transaction_id.as_deref(), now).await;
+    }
+
     let lookup = db::query!(
         "SELECT pb.id AS pembayaran_id, pb.pesanan_id, pb.nominal,
                 pb.amount_gross, pb.net_amount, p.status AS status_pesanan
@@ -183,8 +320,6 @@ pub async fn notifikasi(request: Request) -> laravel::Result<Json<Value>> {
 
     let pembayaran_id = lookup.pembayaran_id;
     let pesanan_id = lookup.pesanan_id;
-    let transaction_id = text_field(&payload, &["transaction_id", "trx_id", "payment_id"]);
-    let now = laravel::now().timestamp().as_second();
     let dibayar_pada = if order_status == "dibayar" { Some(now) } else { None };
 
     let updated = db::transaction(async |tx| {
