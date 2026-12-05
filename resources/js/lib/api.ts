@@ -38,9 +38,23 @@ function readMessage(value: unknown): string {
     return 'Permintaan gagal diproses. Coba lagi.';
 }
 
+function csrfToken(): string | null {
+    if (typeof document === 'undefined') {
+        return null;
+    }
+
+    return document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? null;
+}
+
 export async function apiRequest<T>(url: string, options: RequestInit): Promise<T> {
     const headers = new Headers(options.headers);
     headers.set('Accept', 'application/json');
+
+    const csrf = csrfToken();
+
+    if (csrf && !headers.has('X-CSRF-TOKEN')) {
+        headers.set('X-CSRF-TOKEN', csrf);
+    }
 
     if (options.body !== undefined) {
         headers.set('Content-Type', 'application/json');

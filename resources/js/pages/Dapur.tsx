@@ -7,6 +7,7 @@ import { Card } from '../components/ui/Card';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { cn } from '../components/ui/cn';
 import { apiErrorMessage, apiRequest } from '../lib/api';
+import { formatTime } from '../lib/datetime';
 import { formatRupiah } from '../lib/format';
 
 interface Props {
@@ -69,18 +70,6 @@ const nextStatus: Partial<Record<KitchenStatus, KitchenStatus>> = {
     diproses: 'siap',
 };
 
-function formatOrderTime(timestamp: number): string {
-    const date = new Date(timestamp * 1000);
-
-    return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
-}
-
-function csrfHeaders(): Record<string, string> {
-    const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
-
-    return token ? { 'X-CSRF-TOKEN': token } : {};
-}
-
 function ConnectionBadge({ online }: { online: boolean }) {
     return (
         <span
@@ -120,7 +109,7 @@ function KitchenOrderCard({ order, highlighted, advancing, onAdvance, onPrint }:
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
                         <Clock3 className="size-3.5" aria-hidden />
-                        {formatOrderTime(order.createdAt)}
+                        {formatTime(order.createdAt)}
                     </span>
                     <StatusBadge status={order.status} />
                 </div>
@@ -240,7 +229,7 @@ function PrintTicket({ order, restaurantName }: { order: KitchenOrder; restauran
                 </p>
                 <p>
                     <span>Jam pesan</span>
-                    <span>{formatOrderTime(order.createdAt)}</span>
+                    <span>{formatTime(order.createdAt)}</span>
                 </p>
             </div>
 
@@ -285,7 +274,6 @@ export default function Dapur({ restaurantName }: Props) {
         try {
             const result = await apiRequest<{ print: boolean }>(`/api/dapur/pesanan/${order.id}/cetak`, {
                 method: 'POST',
-                headers: csrfHeaders(),
             });
 
             claimedIds.current.add(order.id);
@@ -381,7 +369,6 @@ export default function Dapur({ restaurantName }: Props) {
         try {
             await apiRequest(`/api/dapur/pesanan/${id}/status`, {
                 method: 'PATCH',
-                headers: csrfHeaders(),
                 body: JSON.stringify({ status: next }),
             });
             setRecentId(id);

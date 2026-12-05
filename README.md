@@ -10,6 +10,14 @@ QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran 
 - Pembayaran mandiri dengan QRIS melalui SumoPod Managed Payment, lengkap dengan masa berlaku, status pembayaran, dan pembaruan status pesanan.
 - Login staf, kelola menu, kelola meja, dan cetak QR meja.
 
+## Peran Staf
+
+- `admin`: membuka Dapur, Kasir, Antar, Kelola Menu, dan Kelola Meja.
+- `kasir`: membuka Kasir untuk konfirmasi pembayaran tunai dan cetak struk.
+- `pramusaji`: membuka Antar untuk menandai pesanan siap sebagai sudah diantar.
+
+Akun dibuat dari `ADMIN_EMAIL`, `KASIR_EMAIL`, dan `PRAMUSAJI_EMAIL` saat seeder dijalankan. Pengguna yang sudah login tetapi tidak berhak atas suatu halaman diarahkan ke halaman utama perannya.
+
 ## Stack
 
 - Rust dengan Laravel for Rust (Axum dan Tokio).
@@ -40,7 +48,7 @@ Belum ada berkas tangkapan layar halaman menu, pembayaran QRIS, dan layar dapur 
    laravel key:generate
    ```
 
-   Jika perintah `laravel` belum tersedia, gunakan `cargo run -- key:generate`. Sesuaikan `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, dan variabel SumoPod di `.env`.
+   Jika perintah `laravel` belum tersedia, gunakan `cargo run -- key:generate`. Sesuaikan `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `KASIR_EMAIL`, `KASIR_PASSWORD`, `PRAMUSAJI_EMAIL`, `PRAMUSAJI_PASSWORD`, dan variabel SumoPod di `.env`.
 
 2. Build frontend.
 
@@ -103,6 +111,10 @@ APP_URL=http://localhost:8000
 
 ADMIN_EMAIL=<email-staf>
 ADMIN_PASSWORD=<kata-sandi-staf>
+KASIR_EMAIL=<email-kasir>
+KASIR_PASSWORD=<kata-sandi-kasir>
+PRAMUSAJI_EMAIL=<email-pramusaji>
+PRAMUSAJI_PASSWORD=<kata-sandi-pramusaji>
 
 SUMOPOD_API_KEY=<kunci-api-sumopod>
 SUMOPOD_BASE_URL=https://api-pay-sandbox.sumopod.com

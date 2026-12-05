@@ -3,5 +3,5 @@ mod cors;
 mod database;
 mod sumopod;
 
-pub use admin::Admin;
+pub use admin::{Admin, Kasir, Pramusaji};
 pub use sumopod::SumoPod;

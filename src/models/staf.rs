@@ -11,6 +11,7 @@ use laravel::model::{Faker, IntoCreate, create, factory, model};
 pub struct Staf {
     pub id: i64,
     pub email: String,
+    pub peran: String,
     #[column("password_hash")]
     #[serde(skip)]
     pub password: PasswordHash,
@@ -73,6 +74,7 @@ impl StafFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Staf> {
         create!(Staf {
             email: fake.unique().email(),
+            peran: "admin",
             password: "password",
             dibuat_pada: laravel::now().timestamp().as_second(),
         })

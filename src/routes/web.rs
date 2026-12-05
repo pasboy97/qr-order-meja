@@ -2,7 +2,8 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{admin, dapur, masuk, menu, pesanan, welcome};
+use crate::http::handlers::{admin, antar, dapur, kasir, masuk, menu, pesanan, welcome};
+use crate::http::middleware::{RequiredRole, require_role};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -16,16 +17,44 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.post("/api/keluar", masuk::destroy);
-        route.get("/dapur", dapur::index);
-        route.get("/api/dapur/stream", dapur::stream);
-        route.get("/api/dapur/pesanan", dapur::orders);
-        route.patch("/api/dapur/pesanan/{pesanan}/status", dapur::update_status);
-        route.post("/api/dapur/pesanan/{pesanan}/cetak", dapur::claim_print);
 
-        route.prefix("/admin").group(|route| {
-            route.get("/menu", admin::menu::page);
-            route.get("/meja", admin::meja::page);
-            route.get("/meja/{meja}/qr", admin::meja::qr);
+        route.middleware(require_role(RequiredRole::Admin)).group(|route| {
+            route.get("/dapur", dapur::index);
+            route.get("/api/dapur/stream", dapur::stream);
+            route.get("/api/dapur/pesanan", dapur::orders);
+            route.patch("/api/dapur/pesanan/{pesanan}/status", dapur::update_status);
+            route.post("/api/dapur/pesanan/{pesanan}/cetak", dapur::claim_print);
+
+            route.prefix("/admin").group(|route| {
+                route.get("/menu", admin::menu::page);
+                route.get("/meja", admin::meja::page);
+                route.get("/meja/{meja}/qr", admin::meja::qr);
+            });
+
+            route.prefix("/api/admin").group(|route| {
+                route.get("/menu", admin::menu::index);
+                route.post("/menu", admin::menu::store);
+                route.patch("/menu/{menu}", admin::menu::update);
+                route.delete("/menu/{menu}", admin::menu::destroy);
+
+                route.get("/meja", admin::meja::index);
+                route.post("/meja", admin::meja::store);
+                route.patch("/meja/{meja}", admin::meja::update);
+                route.delete("/meja/{meja}", admin::meja::destroy);
+            });
+        });
+
+        route.middleware(require_role(RequiredRole::Kasir)).group(|route| {
+            route.get("/kasir", kasir::page);
+            route.get("/api/kasir/pesanan", kasir::orders);
+            route.post("/api/kasir/pesanan/{pesanan}/tunai", kasir::cash);
+        });
+
+        route.middleware(require_role(RequiredRole::Pramusaji)).group(|route| {
+            route.get("/antar", antar::page);
+            route.get("/api/antar/pesanan", antar::orders);
+            route.get("/api/antar/stream", antar::stream);
+            route.post("/api/antar/pesanan/{pesanan}/diantar", antar::deliver);
         });
     });
 

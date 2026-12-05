@@ -14,6 +14,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::models::Staf;
+use crate::support::day::today_window;
 
 const MAX_CONNECTIONS_PER_USER: usize = 5;
 const PING_INTERVAL: Duration = Duration::from_secs(25);
@@ -94,15 +95,8 @@ pub struct UpdateStatus {
     status: String,
 }
 
-fn kitchen_window() -> laravel::Result<(i64, i64)> {
-    let now = laravel::now();
-    let start = now.start_of_day()?.timestamp().as_second();
-
-    Ok((start, start + 86_400))
-}
-
 async fn active_states() -> laravel::Result<HashMap<i64, String>> {
-    let (start, end) = kitchen_window()?;
+    let (start, end) = today_window()?;
     let rows = db::query!(
         "SELECT id, status
          FROM pesanan
@@ -118,7 +112,7 @@ async fn active_states() -> laravel::Result<HashMap<i64, String>> {
 }
 
 async fn kitchen_orders() -> laravel::Result<Vec<KitchenOrder>> {
-    let (start, end) = kitchen_window()?;
+    let (start, end) = today_window()?;
     let rows = db::query!(
         "SELECT p.id, p.kode, p.status, p.total, m.nama AS meja_nama,
                 p.dibuat_pada, p.dicetak_pada
@@ -283,6 +277,17 @@ pub async fn stream(Authenticated(staf): Authenticated<Staf>) -> laravel::Result
                             .await?;
                     }
                     _ => {}
+                }
+            }
+
+            for id in previous.keys() {
+                if !current.contains_key(id) {
+                    sender
+                        .send(Event::new(
+                            "status_berubah",
+                            Json(json!({ "id": id, "status": "dihilangkan" })),
+                        ))
+                        .await?;
                 }
             }
 

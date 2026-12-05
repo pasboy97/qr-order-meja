@@ -1,5 +1,7 @@
 pub mod admin;
+pub mod antar;
 pub mod dapur;
+pub mod kasir;
 pub mod masuk;
 pub mod menu;
 pub mod pesanan;

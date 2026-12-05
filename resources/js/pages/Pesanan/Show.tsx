@@ -34,6 +34,7 @@ const ORDER_STATUSES: ReadonlyArray<OrderStatus> = [
     'dibayar',
     'diproses',
     'siap',
+    'diantar',
     'kedaluwarsa',
 ];
 
@@ -118,6 +119,15 @@ function StatusSummary({ status, tableName }: { status: OrderStatus; tableName: 
                     tone="success"
                     title="Pesanan siap"
                     message={`Pesanan siap, pelayan segera mengantar ke ${tableName}.`}
+                />
+            );
+        case 'diantar':
+            return (
+                <Notice
+                    icon={CheckCircle2}
+                    tone="success"
+                    title="Sudah diantar"
+                    message="Sudah diantar ke meja."
                 />
             );
         case 'kedaluwarsa':

@@ -1,23 +1,54 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { ClipboardList, CookingPot, LayoutGrid, LogOut, UtensilsCrossed } from 'lucide-react';
+import {
+    ClipboardList,
+    CookingPot,
+    HandPlatter,
+    LayoutGrid,
+    LogOut,
+    UtensilsCrossed,
+    Wallet,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Button } from '../components/ui/Button';
 import { cn } from '../components/ui/cn';
 
+type StaffRole = 'admin' | 'kasir' | 'pramusaji';
+
 interface StaffLayoutProps {
     children: ReactNode;
     restaurantName?: string;
+    peran?: StaffRole;
 }
 
-const navigation = [
-    { href: '/dapur', label: 'Dapur', icon: CookingPot },
-    { href: '/admin/menu', label: 'Menu', icon: ClipboardList },
-    { href: '/admin/meja', label: 'Meja', icon: LayoutGrid },
-];
+const navigationByRole = {
+    admin: [
+        { href: '/dapur', label: 'Dapur', icon: CookingPot },
+        { href: '/kasir', label: 'Kasir', icon: Wallet },
+        { href: '/antar', label: 'Antar', icon: HandPlatter },
+        { href: '/admin/menu', label: 'Menu', icon: ClipboardList },
+        { href: '/admin/meja', label: 'Meja', icon: LayoutGrid },
+    ],
+    kasir: [{ href: '/kasir', label: 'Kasir', icon: Wallet }],
+    pramusaji: [{ href: '/antar', label: 'Antar', icon: HandPlatter }],
+} as const;
 
-export default function StaffLayout({ children, restaurantName = 'Restoran Ku' }: StaffLayoutProps) {
+function roleHome(role: StaffRole): string {
+    switch (role) {
+        case 'kasir':
+            return '/kasir';
+        case 'pramusaji':
+            return '/antar';
+        default:
+            return '/dapur';
+    }
+}
+
+export default function StaffLayout({ children, restaurantName = 'Restoran Ku', peran }: StaffLayoutProps) {
     const path = usePage().url.split('?')[0] ?? '/';
+    const role: StaffRole = peran === 'kasir' || peran === 'pramusaji' ? peran : 'admin';
+    const navigation = navigationByRole[role];
+    const home = roleHome(role);
     const isKitchen = path === '/dapur';
     const logout = (
         <Button variant="ghost" size="sm" onClick={() => router.post('/api/keluar', {})}>
@@ -32,7 +63,7 @@ export default function StaffLayout({ children, restaurantName = 'Restoran Ku' }
                 <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2.5 sm:flex-nowrap sm:px-6">
                     <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
                         <Link
-                            href="/dapur"
+                            href={home}
                             className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-button px-1 font-bold text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
                         >
                             <span className="grid size-8 shrink-0 place-items-center rounded-button bg-primary-600 text-white">

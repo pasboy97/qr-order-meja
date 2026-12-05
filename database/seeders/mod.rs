@@ -2,7 +2,7 @@ use laravel::db;
 use laravel::db::seeder;
 use laravel::hash;
 
-use crate::config::Admin;
+use crate::config::{Admin, Kasir, Pramusaji};
 
 struct MejaSeed {
     nama: &'static str,
@@ -132,8 +132,27 @@ pub async fn database() -> laravel::Result<()> {
     let now = laravel::now().timestamp().as_second();
 
     seed_admin(now).await?;
+    seed_kasir(now).await?;
+    seed_pramusaji(now).await?;
     seed_meja(now).await?;
     seed_menu(now).await?;
+
+    Ok(())
+}
+
+async fn seed_staf(now: i64, email: &str, password: &str, peran: &str) -> laravel::Result<()> {
+    let password_hash = hash::make(password).await?;
+
+    db::query!(
+        "INSERT INTO pengguna (email, password_hash, peran, dibuat_pada)
+         VALUES ({email}, {password_hash}, {peran}, {now})
+         ON CONFLICT(email) DO UPDATE SET
+             password_hash = excluded.password_hash,
+             peran = excluded.peran,
+             dibuat_pada = excluded.dibuat_pada"
+    )
+    .insert()
+    .await?;
 
     Ok(())
 }
@@ -149,19 +168,26 @@ async fn seed_admin(now: i64) -> laravel::Result<()> {
         .password
         .as_deref()
         .ok_or_else(|| laravel::Error::msg("ADMIN_PASSWORD belum diisi di .env."))?;
-    let password_hash = hash::make(password).await?;
 
-    db::query!(
-        "INSERT INTO pengguna (email, password_hash, dibuat_pada)
-         VALUES ({email}, {password_hash}, {now})
-         ON CONFLICT(email) DO UPDATE SET
-             password_hash = excluded.password_hash,
-             dibuat_pada = excluded.dibuat_pada"
-    )
-    .insert()
-    .await?;
+    seed_staf(now, email, password, "admin").await
+}
 
-    Ok(())
+async fn seed_kasir(now: i64) -> laravel::Result<()> {
+    let config = laravel::config();
+    let kasir = config.section::<Kasir>();
+    let email = kasir.email.as_deref().unwrap_or("kasir@qrorder.local");
+    let password = kasir.password.as_deref().unwrap_or("kasir12345");
+
+    seed_staf(now, email, password, "kasir").await
+}
+
+async fn seed_pramusaji(now: i64) -> laravel::Result<()> {
+    let config = laravel::config();
+    let pramusaji = config.section::<Pramusaji>();
+    let email = pramusaji.email.as_deref().unwrap_or("pramusaji@qrorder.local");
+    let password = pramusaji.password.as_deref().unwrap_or("pramusaji12345");
+
+    seed_staf(now, email, password, "pramusaji").await
 }
 
 async fn seed_meja(now: i64) -> laravel::Result<()> {

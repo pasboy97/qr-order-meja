@@ -1,6 +1,12 @@
 import { cn } from './cn';
 
-export type OrderStatus = 'menunggu_pembayaran' | 'dibayar' | 'diproses' | 'siap' | 'kedaluwarsa';
+export type OrderStatus =
+    | 'menunggu_pembayaran'
+    | 'dibayar'
+    | 'diproses'
+    | 'siap'
+    | 'diantar'
+    | 'kedaluwarsa';
 
 const statusStyles: Record<OrderStatus, { label: string; className: string; dotClassName: string }> = {
     menunggu_pembayaran: {
@@ -22,6 +28,11 @@ const statusStyles: Record<OrderStatus, { label: string; className: string; dotC
         label: 'Siap',
         className: 'border-success/30 bg-success/10 text-success-strong',
         dotClassName: 'bg-success',
+    },
+    diantar: {
+        label: 'Sudah diantar',
+        className: 'border-primary-200 bg-primary-50 text-primary-700',
+        dotClassName: 'bg-primary-600',
     },
     kedaluwarsa: {
         label: 'Kedaluwarsa',
