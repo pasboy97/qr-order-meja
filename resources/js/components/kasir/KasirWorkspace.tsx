@@ -791,16 +791,16 @@ export function KasirWorkspace({
             icon: ReceiptText,
         },
         {
-            value: 'takeaway',
-            label: 'Take Away',
-            description: 'Bungkus, bayar di awal.',
-            icon: ShoppingBag,
-        },
-        {
             value: 'dine_in',
             label: 'Bayar di Tempat',
             description: 'Dine-in, bayar di awal.',
             icon: UtensilsCrossed,
+        },
+        {
+            value: 'takeaway',
+            label: 'Take Away',
+            description: 'Bungkus, bayar di awal.',
+            icon: ShoppingBag,
         },
     ];
 
