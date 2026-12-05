@@ -193,7 +193,7 @@ function orderStatusPill(order: KasirOrder): { label: string; className: string 
         return { label: 'Kedaluwarsa', className: 'bg-slate-100 text-slate-500' };
     }
 
-    return { label: 'Lunas', className: 'bg-emerald-50 text-emerald-700' };
+    return { label: 'Lunas', className: 'bg-primary-50 text-primary-700' };
 }
 
 function receiptItems(draft: DraftLine[], menu: MenuForOrder[]): ReceiptItem[] {
@@ -284,7 +284,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         {item?.nama ?? 'Menu'}
                                     </p>
                                     {line.modifiers.length > 0 && (
-                                        <p className="truncate text-[11px] text-emerald-700">
+                                        <p className="truncate text-[11px] text-primary-700">
                                             {modifierText(line.modifiers)}
                                         </p>
                                     )}
@@ -298,7 +298,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         type="button"
                                         onClick={() => onQuantity(line.key, line.quantity - 1)}
                                         aria-label={`Kurangi ${item?.nama ?? 'menu'}`}
-                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                                     >
                                         -
                                     </button>
@@ -310,7 +310,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         onClick={() => onQuantity(line.key, line.quantity + 1)}
                                         disabled={line.quantity >= 20}
                                         aria-label={`Tambah ${item?.nama ?? 'menu'}`}
-                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                         +
                                     </button>
@@ -318,7 +318,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         type="button"
                                         onClick={() => onEdit(line)}
                                         aria-label={`Ubah ${item?.nama ?? 'menu'}`}
-                                        className="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                        className="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                                     >
                                         <Pencil className="size-3" aria-hidden />
                                     </button>
@@ -360,7 +360,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                 )}
                 <div className="flex justify-between pt-1 text-base font-bold text-slate-900">
                     <span>Total</span>
-                    <span className="text-emerald-600">{formatRupiah(biaya.total)}</span>
+                    <span className="text-primary-600">{formatRupiah(biaya.total)}</span>
                 </div>
             </div>
         </div>
@@ -829,9 +829,9 @@ export function KasirWorkspace({
                                     title={option.description}
                                     onClick={() => resetFlow(option.value)}
                                     className={cn(
-                                        'flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
+                                        'flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
                                         selected
-                                            ? 'bg-emerald-600 text-white'
+                                            ? 'bg-primary-600 text-white'
                                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
                                     )}
                                 >
@@ -844,8 +844,8 @@ export function KasirWorkspace({
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-1 pt-2">
                         <p className="text-xs text-slate-500">Mode Cepat • Minim Scroll</p>
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                                <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700">
+                                <span className="size-2 rounded-full bg-primary-500" aria-hidden />
                                 Shift Aktif
                             </span>
                             {stafEmail && <span className="text-[11px] text-slate-500">{stafEmail}</span>}
@@ -865,7 +865,7 @@ export function KasirWorkspace({
                 {notice && (
                     <div
                         role="status"
-                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
+                        className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm font-semibold text-primary-700"
                     >
                         {notice}
                     </div>
@@ -918,7 +918,7 @@ export function KasirWorkspace({
                                     onChange={(event) => setNamaPelanggan(event.target.value)}
                                     maxLength={100}
                                     placeholder="Nama pelanggan (opsional)"
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
                                 />
 
                                 {mode !== 'takeaway' ? (
@@ -928,7 +928,7 @@ export function KasirWorkspace({
                                             setSelectedTableId(event.target.value ? Number(event.target.value) : null)
                                         }
                                         aria-label="Pilih meja"
-                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
                                     >
                                         <option value="">Pilih meja</option>
                                         {tables.map((table) => {
@@ -950,7 +950,7 @@ export function KasirWorkspace({
                             </div>
 
                             {mode === 'open_bill' && selectedTable && (
-                                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                                <p className="rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700">
                                     {activeBillForTable
                                         ? `Item masuk ke ${activeBillForTable.code} (${activeBillForTable.tableName}).`
                                         : `Bill baru akan dibuat untuk ${selectedTable.nama}.`}
@@ -1003,18 +1003,18 @@ export function KasirWorkspace({
                 {selectedBill && (
                     <section
                         id="bill-detail"
-                        className="scroll-mt-6 space-y-3 rounded-xl border border-emerald-200 bg-white p-4"
+                        className="scroll-mt-6 space-y-3 rounded-xl border border-primary-200 bg-white p-4"
                     >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <p className="text-xs font-semibold tracking-wide text-emerald-700 uppercase">
+                                <p className="text-xs font-semibold tracking-wide text-primary-700 uppercase">
                                     {selectedBill.code}
                                 </p>
                                 <h2 className="text-lg font-bold text-slate-800">{selectedBill.tableName}</h2>
                             </div>
                             <div className="text-right">
                                 <p className="text-xs text-slate-500">Total bill</p>
-                                <p className="text-xl font-bold text-emerald-600">{formatRupiah(selectedBill.total)}</p>
+                                <p className="text-xl font-bold text-primary-600">{formatRupiah(selectedBill.total)}</p>
                             </div>
                         </div>
 
@@ -1033,7 +1033,7 @@ export function KasirWorkspace({
                                             <li key={`${order.id}-${index}`} className="space-y-0.5">
                                                 <div className="flex justify-between gap-3">
                                                     <span className="text-slate-700">
-                                                        <span className="font-semibold text-emerald-700">
+                                                        <span className="font-semibold text-primary-700">
                                                             {item.quantity}x
                                                         </span>{' '}
                                                         {item.name}
@@ -1043,7 +1043,7 @@ export function KasirWorkspace({
                                                     </span>
                                                 </div>
                                                 {item.modifiers.length > 0 && (
-                                                    <p className="pl-5 text-xs font-medium text-emerald-700">
+                                                    <p className="pl-5 text-xs font-medium text-primary-700">
                                                         {modifierText(item.modifiers)}
                                                     </p>
                                                 )}
@@ -1101,7 +1101,7 @@ export function KasirWorkspace({
                 )}
 
                 {qris && (
-                    <div className="grid gap-4 rounded-xl border border-emerald-200 bg-white p-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center">
+                    <div className="grid gap-4 rounded-xl border border-primary-200 bg-white p-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center">
                         <div className="flex items-center justify-between gap-3 sm:col-span-2">
                             <div>
                                 <h2 className="text-sm font-semibold text-slate-700">QRIS {qris.code}</h2>
@@ -1141,7 +1141,7 @@ export function KasirWorkspace({
                                 href={qris.paymentLinkUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                             >
                                 Bayar sekarang
                             </a>
@@ -1165,7 +1165,7 @@ export function KasirWorkspace({
                 )}
 
                 {receipt && (
-                    <div className="space-y-3 rounded-xl border border-emerald-200 bg-white p-4">
+                    <div className="space-y-3 rounded-xl border border-primary-200 bg-white p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
                                 <h2 className="text-sm font-semibold text-slate-700">Pesanan tunai selesai</h2>
@@ -1174,18 +1174,18 @@ export function KasirWorkspace({
                                     {receipt.namaPelanggan ? ` · ${receipt.namaPelanggan}` : ''}
                                 </p>
                             </div>
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                            <span className="rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700">
                                 Lunas tunai
                             </span>
                         </div>
-                        <p className="text-2xl font-bold text-emerald-600">{formatRupiah(receipt.total)}</p>
+                        <p className="text-2xl font-bold text-primary-600">{formatRupiah(receipt.total)}</p>
                         <ul className="space-y-1 text-sm">
                             {receipt.items.map((item, index) => (
                                 <li key={`${item.name}-${index}`} className="flex justify-between gap-3">
                                     <span className="text-slate-700">
                                         {item.quantity}x {item.name}
                                         {item.modifiers.length > 0 && (
-                                            <span className="block text-xs text-emerald-700">
+                                            <span className="block text-xs text-primary-700">
                                                 {modifierText(item.modifiers)}
                                             </span>
                                         )}
@@ -1248,12 +1248,12 @@ export function KasirWorkspace({
                     </div>
 
                     {bills.length > 0 && (
-                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
+                        <div className="rounded-lg border border-primary-200 bg-primary-50 p-2.5">
                             <div className="mb-2 flex items-center justify-between">
-                                <p className="text-xs font-semibold tracking-wide text-emerald-700 uppercase">
+                                <p className="text-xs font-semibold tracking-wide text-primary-700 uppercase">
                                     Bill aktif
                                 </p>
-                                <span className="text-xs font-semibold text-emerald-700">{bills.length}</span>
+                                <span className="text-xs font-semibold text-primary-700">{bills.length}</span>
                             </div>
                             <div className="space-y-1.5">
                                 {bills.map((bill) => (
@@ -1268,7 +1268,7 @@ export function KasirWorkspace({
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <span className="text-sm font-bold text-emerald-700">
+                                            <span className="text-sm font-bold text-primary-700">
                                                 {formatRupiah(bill.total)}
                                             </span>
                                             <Button size="sm" variant="neutral" onClick={() => addToBill(bill)}>

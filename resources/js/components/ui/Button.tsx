@@ -21,7 +21,7 @@ const variantStyles: Record<ButtonVariant, string> = {
     ghost: 'bg-transparent text-primary-700 hover:bg-primary-50 active:bg-primary-100 disabled:text-muted/50',
     danger: 'bg-error text-white hover:bg-error-strong active:bg-error-strong/90 disabled:bg-error/40 disabled:text-white',
     cashier:
-        'bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-800 disabled:bg-emerald-300 disabled:text-white',
+        'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 disabled:bg-primary-300 disabled:text-white',
     neutral:
         'border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:text-slate-300',
 };

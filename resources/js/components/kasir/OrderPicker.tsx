@@ -59,7 +59,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Cari menu cepat..."
-                    className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none sm:w-64"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none sm:w-64"
                 />
             </div>
 
@@ -72,7 +72,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                         className={cn(
                             'rounded-full px-3 py-1 text-xs font-medium transition-colors',
                             category === value
-                                ? 'bg-emerald-600 text-white'
+                                ? 'bg-primary-600 text-white'
                                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
                         )}
                     >
@@ -88,7 +88,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                         className={cn(
                             'flex items-center justify-between gap-2 rounded-lg border p-2.5 transition-colors',
                             item.tersedia
-                                ? 'border-slate-200 bg-slate-50/50 hover:border-emerald-400'
+                                ? 'border-slate-200 bg-slate-50/50 hover:border-primary-400'
                                 : 'border-slate-200 bg-slate-50 opacity-50',
                         )}
                     >
@@ -111,7 +111,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                                 type="button"
                                 disabled={!item.tersedia}
                                 onClick={() => onPick(item)}
-                                className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50"
                                 title="Pilih modifier dan catatan"
                             >
                                 Opsi
@@ -120,7 +120,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                                 type="button"
                                 disabled={!item.tersedia}
                                 onClick={() => (hasRequiredModifier(item) ? onPick(item) : onQuickAdd(item))}
-                                className="grid size-7 place-items-center rounded bg-emerald-600 text-sm font-bold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="grid size-7 place-items-center rounded bg-primary-600 text-sm font-bold text-white hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50"
                                 title={
                                     hasRequiredModifier(item) ? 'Pilih modifier wajib terlebih dahulu' : 'Tambah cepat'
                                 }
