@@ -2,6 +2,7 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 
 import CustomerLayout from './layouts/CustomerLayout';
+import MenuLayout from './layouts/MenuLayout';
 import StaffLayout from './layouts/StaffLayout';
 
 void createInertiaApp({
@@ -19,7 +20,11 @@ void createInertiaApp({
             return StaffLayout;
         }
 
-        if (name === 'Menu/Show' || name === 'Pesanan/Show') {
+        if (name === 'Menu/Show') {
+            return MenuLayout;
+        }
+
+        if (name === 'Pesanan/Show') {
             return CustomerLayout;
         }
     },

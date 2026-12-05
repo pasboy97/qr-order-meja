@@ -175,6 +175,36 @@ async fn customer_order_with_modifier_reaches_kitchen_and_cash(app: Application)
     Ok(())
 }
 
+#[laravel::test(app = create_without_sumopod)]
+async fn customer_can_order_a_simple_menu_from_the_public_page(app: Application) -> laravel::Result<()> {
+    let (_, token) = seed_meja("Meja Menu Sederhana").await?;
+    let menu_id = seed_menu("Air Mineral", 5_000).await?;
+
+    app.get(format!("/m/{token}")).await.assert_ok();
+
+    let created = app
+        .post("/api/pesanan")
+        .json(json!({
+            "tokenMeja": token,
+            "items": [{ "menuId": menu_id, "jumlah": 1 }],
+        }))
+        .await;
+
+    created.assert_created().assert_json_path("total", 5_000);
+
+    let kode = created.json()["kode"].as_str().expect("kode pesanan").to_owned();
+    let order_id = pesanan_id(&kode).await?;
+    let item = db::query!("SELECT harga, jumlah FROM item_pesanan WHERE pesanan_id = {order_id}")
+        .select_one()
+        .await?
+        .expect("item pesanan tersimpan");
+
+    assert_eq!(item.try_get::<i64>("harga")?, 5_000);
+    assert_eq!(item.try_get::<i64>("jumlah")?, 1);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn open_bill_uses_modifiers_and_store_fees(app: Application) -> laravel::Result<()> {
     let login = login_as_admin(&app).await?;
