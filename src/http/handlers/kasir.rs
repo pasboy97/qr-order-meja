@@ -149,9 +149,11 @@ async fn kasir_orders() -> laravel::Result<Vec<KasirOrder>> {
 }
 
 pub async fn page() -> laravel::Result<Page> {
-    head::merge(Head::new().title("Kasir").description(
-        "Pilih mode Open Bill, Take Away, atau Bayar di Tempat. Ringkasan harian ada di bawah alur transaksi.",
-    ));
+    head::merge(
+        Head::new()
+            .title("Kasir")
+            .description("Kasir ringkas: pilih mode, menu, lalu meja atau pembayaran pada langkah terakhir."),
+    );
 
     let pengaturan = Pengaturan::current().await?;
 

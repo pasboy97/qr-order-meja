@@ -1,5 +1,4 @@
 import {
-    Minus,
     Pencil,
     Plus,
     Printer,
@@ -11,7 +10,7 @@ import {
     UtensilsCrossed,
     Wallet,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { QrImage } from '../QrImage';
@@ -22,12 +21,11 @@ import type { DraftLine } from './OrderPicker';
 import { PrintReceipt } from './PrintReceipt';
 import type { ReceiptItem, ReceiptOrder } from './PrintReceipt';
 import { Button } from '../ui/Button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
-import { Input } from '../ui/Input';
 import { StatusBadge } from '../ui/StatusBadge';
 import type { OrderStatus } from '../ui/StatusBadge';
 import { cn } from '../ui/cn';
 import { ApiError, apiErrorMessage, apiRequest } from '../../lib/api';
+import { formatTime } from '../../lib/datetime';
 import { formatRupiah } from '../../lib/format';
 import { hitungBiaya } from '../../lib/pricing';
 import type { BiayaPesanan, StoreSettings } from '../../lib/pricing';
@@ -127,10 +125,83 @@ interface CustomizerState {
     editingKey: string | null;
 }
 
+export interface KasirOrder extends ReceiptOrder {
+    id: number;
+    status: OrderStatus;
+    items: ReceiptItem[];
+}
+
 interface KasirWorkspaceProps {
     restaurantName: string;
+    stafEmail: string | null;
     pengaturan: StoreSettings;
+    orders: KasirOrder[];
+    ordersLoading: boolean;
+    ordersError: string | null;
+    processingId: number | null;
+    onConfirmCash: (order: KasirOrder) => void;
+    onPrint: (order: KasirOrder) => void;
     onChanged: () => void | Promise<void>;
+}
+
+type StatusFilter = 'semua' | 'menunggu' | 'lunas' | 'kedaluwarsa';
+
+function storeInitials(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    const first = parts[0]?.[0] ?? 'K';
+    const second = parts[1]?.[0] ?? parts[0]?.[1] ?? 'S';
+
+    return `${first}${second}`.toUpperCase();
+}
+
+function orderBucket(order: KasirOrder): Exclude<StatusFilter, 'semua'> {
+    if (order.status === 'menunggu_pembayaran' || order.status === 'open_bill') {
+        return 'menunggu';
+    }
+
+    if (order.status === 'kedaluwarsa') {
+        return 'kedaluwarsa';
+    }
+
+    return 'lunas';
+}
+
+function methodLabel(order: KasirOrder): string {
+    if (order.billId) {
+        return 'Open Bill';
+    }
+
+    if (order.paymentStatus === 'tunai') {
+        return 'Tunai';
+    }
+
+    if (order.paymentStatus === 'paid' || order.paymentStatus === 'pending') {
+        return 'QRIS';
+    }
+
+    return '—';
+}
+
+function customerLabel(order: KasirOrder): string {
+    if (order.tipe === 'takeaway') {
+        return order.namaPelanggan ? `${order.namaPelanggan} (Take Away)` : 'Take Away';
+    }
+
+    return order.namaPelanggan ? `${order.namaPelanggan} (${order.table})` : order.table;
+}
+
+function orderStatusPill(order: KasirOrder): { label: string; className: string } {
+    const bucket = orderBucket(order);
+
+    if (bucket === 'menunggu') {
+        return { label: 'Menunggu Bayar', className: 'bg-amber-50 text-amber-700' };
+    }
+
+    if (bucket === 'kedaluwarsa') {
+        return { label: 'Kedaluwarsa', className: 'bg-slate-100 text-slate-500' };
+    }
+
+    return { label: 'Lunas', className: 'bg-emerald-50 text-emerald-700' };
 }
 
 function receiptItems(draft: DraftLine[], menu: MenuForOrder[]): ReceiptItem[] {
@@ -181,126 +252,141 @@ interface OrderSummaryProps {
     onQuantity: (key: string, quantity: number) => void;
     onEdit: (line: DraftLine) => void;
     onRemove: (key: string) => void;
+    onClear: () => void;
 }
 
-function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove }: OrderSummaryProps) {
+function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClear }: OrderSummaryProps) {
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle>2. Ringkasan pesanan</CardTitle>
-                <CardDescription>Periksa item, modifier, dan catatan sebelum diproses.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+        <div className="space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <h2 className="text-sm font-semibold text-slate-700">2. Ringkasan Pesanan</h2>
+                {draft.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={onClear}
+                        className="text-xs font-medium text-rose-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                    >
+                        Kosongkan
+                    </button>
+                )}
+            </div>
+
+            <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
                 {draft.length === 0 ? (
-                    <p className="rounded-button border border-dashed border-line bg-canvas px-4 py-6 text-center text-sm text-muted">
-                        Belum ada item. Pilih menu pada langkah pertama.
+                    <p className="py-6 text-center text-xs text-slate-400">
+                        Belum ada menu dipilih. Klik <b>+</b> untuk tambah cepat.
                     </p>
                 ) : (
-                    <div className="space-y-3">
-                        {draft.map((line) => {
-                            const item = menu.find((candidate) => candidate.id === line.menuId);
-                            const extra = line.modifiers.reduce((total, modifier) => total + modifier.hargaTambahan, 0);
-                            const unit = (item?.harga ?? 0) + extra;
+                    draft.map((line) => {
+                        const item = menu.find((candidate) => candidate.id === line.menuId);
+                        const extra = line.modifiers.reduce((total, modifier) => total + modifier.hargaTambahan, 0);
+                        const unit = (item?.harga ?? 0) + extra;
 
-                            return (
-                                <div
-                                    key={line.key}
-                                    className="space-y-1 border-b border-line pb-3 last:border-b-0 last:pb-0"
-                                >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-ink">{item?.nama ?? 'Menu'}</p>
-                                            {line.modifiers.length > 0 && (
-                                                <p className="text-xs text-primary-700">
-                                                    {modifierText(line.modifiers)}
-                                                </p>
-                                            )}
-                                            {line.catatan && (
-                                                <p className="text-xs text-warning-strong">Catatan: {line.catatan}</p>
-                                            )}
-                                        </div>
-                                        <p className="shrink-0 text-sm font-bold text-ink">
-                                            {formatRupiah(unit * line.quantity)}
+                        return (
+                            <div
+                                key={line.key}
+                                className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 p-2"
+                            >
+                                <div className="min-w-0">
+                                    <p className="truncate text-sm font-medium text-slate-800">
+                                        {item?.nama ?? 'Menu'}
+                                    </p>
+                                    {line.modifiers.length > 0 && (
+                                        <p className="truncate text-[11px] text-emerald-700">
+                                            {modifierText(line.modifiers)}
                                         </p>
-                                    </div>
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <div className="inline-flex items-center rounded-button border border-line bg-surface">
-                                            <button
-                                                type="button"
-                                                onClick={() => onQuantity(line.key, line.quantity - 1)}
-                                                aria-label={`Kurangi ${item?.nama ?? 'menu'}`}
-                                                className="grid size-9 place-items-center rounded-l-button text-muted hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset"
-                                            >
-                                                <Minus className="size-4" aria-hidden />
-                                            </button>
-                                            <span className="min-w-8 text-center text-sm font-bold tabular-nums text-ink">
-                                                {line.quantity}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => onQuantity(line.key, line.quantity + 1)}
-                                                disabled={line.quantity >= 20}
-                                                aria-label={`Tambah ${item?.nama ?? 'menu'}`}
-                                                className="grid size-9 place-items-center rounded-r-button text-muted hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
-                                            >
-                                                <Plus className="size-4" aria-hidden />
-                                            </button>
-                                        </div>
-                                        <div className="flex items-center gap-1">
-                                            <button
-                                                type="button"
-                                                onClick={() => onEdit(line)}
-                                                className="inline-flex min-h-9 items-center gap-1 rounded-button px-2 text-xs font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                                            >
-                                                <Pencil className="size-3.5" aria-hidden />
-                                                Ubah
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => onRemove(line.key)}
-                                                aria-label={`Hapus ${item?.nama ?? 'menu'}`}
-                                                className="grid size-9 place-items-center rounded-button text-muted hover:bg-error/10 hover:text-error-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
-                                            >
-                                                <Trash2 className="size-4" aria-hidden />
-                                            </button>
-                                        </div>
-                                    </div>
+                                    )}
+                                    {line.catatan && (
+                                        <p className="truncate text-[11px] text-amber-600">Catatan: {line.catatan}</p>
+                                    )}
+                                    <p className="text-xs text-slate-500">{formatRupiah(unit * line.quantity)}</p>
                                 </div>
-                            );
-                        })}
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <button
+                                        type="button"
+                                        onClick={() => onQuantity(line.key, line.quantity - 1)}
+                                        aria-label={`Kurangi ${item?.nama ?? 'menu'}`}
+                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                    >
+                                        -
+                                    </button>
+                                    <span className="w-5 text-center text-xs font-semibold text-slate-800">
+                                        {line.quantity}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => onQuantity(line.key, line.quantity + 1)}
+                                        disabled={line.quantity >= 20}
+                                        aria-label={`Tambah ${item?.nama ?? 'menu'}`}
+                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                                    >
+                                        +
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onEdit(line)}
+                                        aria-label={`Ubah ${item?.nama ?? 'menu'}`}
+                                        className="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                    >
+                                        <Pencil className="size-3" aria-hidden />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onRemove(line.key)}
+                                        aria-label={`Hapus ${item?.nama ?? 'menu'}`}
+                                        className="grid size-6 place-items-center rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                                    >
+                                        <Trash2 className="size-3" aria-hidden />
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            <div className="space-y-1 border-t border-slate-200 pt-3 text-sm">
+                <div className="flex justify-between text-xs text-slate-500">
+                    <span>Subtotal</span>
+                    <span>{formatRupiah(biaya.subtotal)}</span>
+                </div>
+                {biaya.pajak > 0 && (
+                    <div className="flex justify-between text-xs text-slate-500">
+                        <span>
+                            Pajak PB1 ({biaya.pajakPersen}%){biaya.modePajak === 'termasuk' && ' termasuk'}
+                        </span>
+                        <span>{formatRupiah(biaya.pajak)}</span>
                     </div>
                 )}
-
-                <dl className="space-y-1.5 rounded-button border border-line bg-canvas p-3 text-sm">
-                    <div className="flex justify-between gap-3">
-                        <dt className="text-muted">Subtotal</dt>
-                        <dd className="font-semibold text-ink">{formatRupiah(biaya.subtotal)}</dd>
+                {biaya.service > 0 && (
+                    <div className="flex justify-between text-xs text-slate-500">
+                        <span>
+                            Service ({biaya.servicePersen}%){biaya.modePajak === 'termasuk' && ' termasuk'}
+                        </span>
+                        <span>{formatRupiah(biaya.service)}</span>
                     </div>
-                    <div className="flex justify-between gap-3">
-                        <dt className="text-muted">
-                            Pajak PB1 ({biaya.pajakPersen}%)
-                            {biaya.modePajak === 'termasuk' && ' termasuk'}
-                        </dt>
-                        <dd className="font-semibold text-ink">{formatRupiah(biaya.pajak)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                        <dt className="text-muted">
-                            Service charge ({biaya.servicePersen}%)
-                            {biaya.modePajak === 'termasuk' && ' termasuk'}
-                        </dt>
-                        <dd className="font-semibold text-ink">{formatRupiah(biaya.service)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3 border-t border-line pt-2 text-base">
-                        <dt className="font-bold text-ink">Total</dt>
-                        <dd className="font-bold text-primary-700">{formatRupiah(biaya.total)}</dd>
-                    </div>
-                </dl>
-            </CardContent>
-        </Card>
+                )}
+                <div className="flex justify-between pt-1 text-base font-bold text-slate-900">
+                    <span>Total</span>
+                    <span className="text-emerald-600">{formatRupiah(biaya.total)}</span>
+                </div>
+            </div>
+        </div>
     );
 }
 
-export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirWorkspaceProps) {
+export function KasirWorkspace({
+    restaurantName,
+    stafEmail,
+    pengaturan,
+    orders,
+    ordersLoading,
+    ordersError,
+    processingId,
+    onConfirmCash,
+    onPrint,
+    onChanged,
+}: KasirWorkspaceProps) {
     const [mode, setMode] = useState<Mode>('open_bill');
     const [tables, setTables] = useState<TableOption[]>([]);
     const [menu, setMenu] = useState<MenuForOrder[]>([]);
@@ -318,6 +404,7 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
     const [qris, setQris] = useState<QrisState | null>(null);
     const [receipt, setReceipt] = useState<ReceiptOrder | null>(null);
     const [checkingQris, setCheckingQris] = useState(false);
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('semua');
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -355,6 +442,12 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
         return item ? sum + (item.harga + extra) * line.quantity : sum;
     }, 0);
     const biaya = hitungBiaya(subtotal, pengaturan);
+    const filteredOrders = useMemo(
+        () => orders.filter((order) => statusFilter === 'semua' || orderBucket(order) === statusFilter),
+        [orders, statusFilter],
+    );
+    const paidOrders = orders.filter((order) => orderBucket(order) === 'lunas');
+    const paidTotal = paidOrders.reduce((sum, order) => sum + order.total, 0);
 
     function resetFlow(nextMode: Mode) {
         setMode(nextMode);
@@ -423,6 +516,13 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
     }
 
     function addToBill(bill: OpenBill) {
+        if (mode !== 'open_bill') {
+            setMode('open_bill');
+            setDraft([]);
+            setQris(null);
+            setReceipt(null);
+        }
+
         setSelectedTableId(bill.tableId);
         setSelectedBillCode(bill.code);
         setNotice(`Pilih menu untuk ditambahkan ke ${bill.code} (${bill.tableName}).`);
@@ -443,7 +543,7 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
         if (activeBillForTable) {
             const bill = await apiRequest<OpenBill>(`/api/kasir/bill/${table.id}/tambah`, {
                 method: 'POST',
-                body: JSON.stringify({ items }),
+                body: JSON.stringify({ items, namaPelanggan: namaPelanggan.trim() || null }),
             });
 
             return { bill, added: true };
@@ -452,7 +552,11 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
         try {
             const bill = await apiRequest<OpenBill>('/api/kasir/bill', {
                 method: 'POST',
-                body: JSON.stringify({ mejaId: table.id, items }),
+                body: JSON.stringify({
+                    mejaId: table.id,
+                    items,
+                    namaPelanggan: namaPelanggan.trim() || null,
+                }),
             });
 
             return { bill, added: false };
@@ -470,7 +574,7 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
 
             const bill = await apiRequest<OpenBill>(`/api/kasir/bill/${table.id}/tambah`, {
                 method: 'POST',
-                body: JSON.stringify({ items }),
+                body: JSON.stringify({ items, namaPelanggan: namaPelanggan.trim() || null }),
             });
 
             return { bill, added: true };
@@ -509,6 +613,7 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                 await load();
                 await onChanged();
                 setDraft([]);
+                setNamaPelanggan('');
                 setSelectedBillCode(bill.code);
                 setNotice(
                     added
@@ -523,7 +628,7 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                 body: JSON.stringify({
                     tipe: mode === 'takeaway' ? 'takeaway' : 'dine_in',
                     mejaId: mode === 'dine_in' ? (selectedTable?.id ?? null) : null,
-                    namaPelanggan: mode === 'takeaway' ? namaPelanggan.trim() || null : null,
+                    namaPelanggan: namaPelanggan.trim() || null,
                     items,
                     metode,
                 }),
@@ -532,6 +637,7 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
             await load();
             await onChanged();
             setDraft([]);
+            setNamaPelanggan('');
 
             if (metode === 'tunai') {
                 setReceipt({
@@ -669,6 +775,22 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
         }
     }
 
+    function quickAdd(item: MenuForOrder) {
+        setDraft((current) => {
+            const existing = current.find(
+                (line) => line.menuId === item.id && line.modifiers.length === 0 && !line.catatan,
+            );
+
+            if (existing) {
+                return current.map((line) =>
+                    line.key === existing.key ? { ...line, quantity: Math.min(20, line.quantity + 1) } : line,
+                );
+            }
+
+            return [...current, { key: draftKey(), menuId: item.id, quantity: 1, modifiers: [], catatan: '' }];
+        });
+    }
+
     const modeOptions: ReadonlyArray<{ value: Mode; label: string; description: string; icon: typeof ReceiptText }> = [
         {
             value: 'open_bill',
@@ -693,18 +815,35 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
     const processLabel =
         mode === 'open_bill'
             ? activeBillForTable
-                ? 'Tambah ke Bill'
-                : 'Buat Bill & Kirim ke Dapur'
-            : `${metode === 'tunai' ? 'Proses Tunai' : 'Buat QRIS'} - ${formatRupiah(biaya.total)}`;
+                ? `Tambah ke Bill ${selectedTable?.nama ?? ''}`.trim()
+                : 'Simpan ke Bill'
+            : 'Proses Bayar';
 
     return (
-        <section aria-labelledby="kasir-workspace-title" className="space-y-5">
-            <Card>
-                <CardHeader>
-                    <CardTitle id="kasir-workspace-title">Mode transaksi</CardTitle>
-                    <CardDescription>Pilih alur transaksi terlebih dahulu, lalu pilih menu.</CardDescription>
-                </CardHeader>
-                <CardContent>
+        <div className="-mx-4 -my-6 min-h-[calc(100vh-4rem)] bg-slate-100 p-4 sm:-mx-6 sm:p-6">
+            <div className="mx-auto max-w-7xl space-y-4">
+                <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
+                    <div className="flex items-center gap-2">
+                        <div className="grid size-9 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">
+                            {storeInitials(restaurantName)}
+                        </div>
+                        <div>
+                            <h1 className="text-base leading-tight font-bold text-slate-800">
+                                {restaurantName} — Kasir
+                            </h1>
+                            <p className="text-xs text-slate-500">Mode Cepat • Minim Scroll</p>
+                        </div>
+                    </div>
+                    <div className="text-right">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                            <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+                            Shift Aktif
+                        </span>
+                        {stafEmail && <p className="mt-1 text-[11px] text-slate-500">{stafEmail}</p>}
+                    </div>
+                </header>
+
+                <div className="rounded-xl border border-slate-200 bg-white p-2">
                     <div role="tablist" aria-label="Mode transaksi kasir" className="grid gap-2 sm:grid-cols-3">
                         {modeOptions.map((option) => {
                             const Icon = option.icon;
@@ -716,264 +855,195 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                                     type="button"
                                     role="tab"
                                     aria-selected={selected}
+                                    title={option.description}
                                     onClick={() => resetFlow(option.value)}
                                     className={cn(
-                                        'flex min-h-16 items-start gap-3 rounded-card border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600',
+                                        'flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500',
                                         selected
-                                            ? 'border-primary-300 bg-primary-50 text-primary-900'
-                                            : 'border-line bg-surface text-ink hover:border-primary-300 hover:bg-canvas',
+                                            ? 'bg-emerald-600 text-white'
+                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
                                     )}
                                 >
-                                    <span
-                                        className={cn(
-                                            'grid size-9 shrink-0 place-items-center rounded-button',
-                                            selected ? 'bg-primary-600 text-white' : 'bg-canvas text-muted',
-                                        )}
-                                    >
-                                        <Icon className="size-4" aria-hidden />
-                                    </span>
-                                    <span>
-                                        <span className="block font-bold">{option.label}</span>
-                                        <span className="block text-xs text-muted">{option.description}</span>
-                                    </span>
+                                    <Icon className="size-4" aria-hidden />
+                                    {option.label}
                                 </button>
                             );
                         })}
                     </div>
-                </CardContent>
-            </Card>
-
-            {error && (
-                <div
-                    role="alert"
-                    className="rounded-button border border-error/30 bg-error/10 px-4 py-3 text-sm text-error-strong"
-                >
-                    {error}
                 </div>
-            )}
 
-            {notice && (
-                <div
-                    role="status"
-                    className="rounded-button border border-success/30 bg-success/10 px-4 py-3 text-sm font-semibold text-success-strong"
-                >
-                    {notice}
-                </div>
-            )}
+                {error && (
+                    <div
+                        role="alert"
+                        className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+                    >
+                        {error}
+                    </div>
+                )}
 
-            {mode === 'open_bill' && (
-                <Card>
-                    <CardHeader>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <CardTitle>Bill aktif</CardTitle>
-                                <CardDescription>Tambahkan pesanan atau tutup bill yang masih terbuka.</CardDescription>
-                            </div>
-                            <Button variant="secondary" size="sm" onClick={() => void load()} loading={loading}>
-                                Muat ulang
-                            </Button>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        {bills.length === 0 ? (
-                            <p className="rounded-button border border-dashed border-line bg-canvas px-4 py-5 text-center text-sm text-muted">
-                                Belum ada bill aktif.
-                            </p>
+                {notice && (
+                    <div
+                        role="status"
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700"
+                    >
+                        {notice}
+                    </div>
+                )}
+
+                <div className="grid gap-4 lg:grid-cols-12">
+                    <section
+                        id="pilih-menu"
+                        className="flex scroll-mt-6 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-7"
+                    >
+                        {loading && menu.length === 0 ? (
+                            <p className="py-6 text-center text-sm text-slate-400">Memuat menu...</p>
                         ) : (
-                            <div className="space-y-2">
-                                {bills.map((bill) => (
-                                    <div
-                                        key={bill.code}
-                                        className="flex flex-wrap items-center justify-between gap-3 rounded-button border border-line bg-surface p-3"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <p className="font-bold text-ink">{bill.tableName}</p>
-                                                <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-700">
-                                                    {bill.orders.length} pesanan
-                                                </span>
-                                            </div>
-                                            <p className="text-xs text-muted">{bill.code}</p>
-                                        </div>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <p className="mr-1 text-sm font-bold text-primary-700">
-                                                {formatRupiah(bill.total)}
-                                            </p>
-                                            <Button size="sm" variant="secondary" onClick={() => addToBill(bill)}>
-                                                Tambah
-                                            </Button>
-                                            <Button size="sm" variant="secondary" onClick={() => viewBill(bill)}>
-                                                Lihat
-                                            </Button>
-                                            <Button size="sm" onClick={() => viewBill(bill)}>
-                                                Tutup & Bayar
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                            <OrderPicker
+                                menu={menu}
+                                onPick={(item) => setCustomizer({ menu: item, initial: null, editingKey: null })}
+                                onQuickAdd={quickAdd}
+                            />
                         )}
-                    </CardContent>
-                </Card>
-            )}
+                    </section>
 
-            <Card id="pilih-menu">
-                <CardHeader>
-                    <CardTitle>1. Pilih menu</CardTitle>
-                    <CardDescription>Pilih menu lalu atur modifier, catatan, dan jumlah.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {loading && menu.length === 0 ? (
-                        <p className="text-sm text-muted">Memuat menu...</p>
-                    ) : (
-                        <OrderPicker
+                    <aside className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5">
+                        <OrderSummary
+                            draft={draft}
                             menu={menu}
-                            onPick={(item) => setCustomizer({ menu: item, initial: null, editingKey: null })}
+                            biaya={biaya}
+                            onQuantity={(key, quantity) =>
+                                setDraft((current) =>
+                                    quantity <= 0
+                                        ? current.filter((line) => line.key !== key)
+                                        : current.map((line) =>
+                                              line.key === key ? { ...line, quantity: Math.min(20, quantity) } : line,
+                                          ),
+                                )
+                            }
+                            onEdit={editDraftLine}
+                            onRemove={(key) => setDraft((current) => current.filter((line) => line.key !== key))}
+                            onClear={() => setDraft([])}
                         />
-                    )}
-                </CardContent>
-            </Card>
 
-            <OrderSummary
-                draft={draft}
-                menu={menu}
-                biaya={biaya}
-                onQuantity={(key, quantity) =>
-                    setDraft((current) =>
-                        quantity <= 0
-                            ? current.filter((line) => line.key !== key)
-                            : current.map((line) =>
-                                  line.key === key ? { ...line, quantity: Math.min(20, quantity) } : line,
-                              ),
-                    )
-                }
-                onEdit={editDraftLine}
-                onRemove={(key) => setDraft((current) => current.filter((line) => line.key !== key))}
-            />
+                        <div className="space-y-3 border-t border-slate-200 pt-3">
+                            <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                3. Pelanggan & Pembayaran
+                            </h3>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>
-                        3. {mode === 'takeaway' ? 'Nama pelanggan & pembayaran' : 'Pilih meja & pembayaran'}
-                    </CardTitle>
-                    <CardDescription>
-                        {mode === 'open_bill'
-                            ? 'Pilih meja terakhir. Item akan ditambahkan ke bill aktif atau bill baru.'
-                            : 'Pilih meja terakhir dan metode bayar sebelum pesanan diproses.'}
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {mode === 'takeaway' ? (
-                        <Input
-                            label="Nama pelanggan (opsional)"
-                            value={namaPelanggan}
-                            onChange={(event) => setNamaPelanggan(event.target.value)}
-                            maxLength={100}
-                            placeholder="Contoh: Rina"
-                        />
-                    ) : (
-                        <div className="space-y-2">
-                            <label htmlFor="meja-kasir" className="block text-sm font-semibold text-ink">
-                                Pilih meja
-                            </label>
-                            <select
-                                id="meja-kasir"
-                                value={selectedTableId ?? ''}
-                                onChange={(event) =>
-                                    setSelectedTableId(event.target.value ? Number(event.target.value) : null)
-                                }
-                                className="min-h-11 w-full rounded-button border border-line bg-surface px-3.5 py-2.5 text-base text-ink transition-colors hover:border-primary-300 focus-visible:border-primary-600 focus-visible:ring-2 focus-visible:ring-primary-600/20 focus-visible:outline-none"
-                            >
-                                <option value="">Pilih meja</option>
-                                {tables.map((table) => {
-                                    const bill = bills.find((candidate) => candidate.tableId === table.id);
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <input
+                                    type="text"
+                                    value={namaPelanggan}
+                                    onChange={(event) => setNamaPelanggan(event.target.value)}
+                                    maxLength={100}
+                                    placeholder="Nama pelanggan (opsional)"
+                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                />
 
-                                    return (
-                                        <option key={table.id} value={table.id}>
-                                            {table.nama}
-                                            {bill ? ` — Bill aktif ${formatRupiah(bill.total)}` : ''}
-                                        </option>
-                                    );
-                                })}
-                            </select>
+                                {mode !== 'takeaway' ? (
+                                    <select
+                                        value={selectedTableId ?? ''}
+                                        onChange={(event) =>
+                                            setSelectedTableId(event.target.value ? Number(event.target.value) : null)
+                                        }
+                                        aria-label="Pilih meja"
+                                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                                    >
+                                        <option value="">Pilih meja</option>
+                                        {tables.map((table) => {
+                                            const bill = bills.find((candidate) => candidate.tableId === table.id);
+
+                                            return (
+                                                <option key={table.id} value={table.id}>
+                                                    {table.nama}
+                                                    {bill ? ` — Bill aktif ${formatRupiah(bill.total)}` : ''}
+                                                </option>
+                                            );
+                                        })}
+                                    </select>
+                                ) : (
+                                    <div className="flex min-h-10 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-500">
+                                        Take away tanpa meja
+                                    </div>
+                                )}
+                            </div>
 
                             {mode === 'open_bill' && selectedTable && (
-                                <p className="rounded-button border border-primary-200 bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700">
+                                <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
                                     {activeBillForTable
-                                        ? `Item akan ditambahkan ke ${activeBillForTable.code} (${activeBillForTable.tableName}).`
+                                        ? `Item masuk ke ${activeBillForTable.code} (${activeBillForTable.tableName}).`
                                         : `Bill baru akan dibuat untuk ${selectedTable.nama}.`}
                                 </p>
                             )}
+
                             {mode === 'dine_in' && activeBillForTable && (
-                                <p className="rounded-button border border-warning/30 bg-warning/10 px-3 py-2 text-sm font-semibold text-warning-strong">
-                                    Meja ini punya bill aktif. Pesanan Bayar di Tempat tetap dibayar di awal dan tidak
-                                    digabung ke bill tersebut.
+                                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                                    Meja punya bill aktif. Pesanan Bayar di Tempat tetap dibayar di awal dan tidak
+                                    digabung ke bill.
                                 </p>
                             )}
-                        </div>
-                    )}
 
-                    {mode !== 'open_bill' && (
-                        <div className="space-y-2">
-                            <p className="text-sm font-semibold text-ink">Metode bayar</p>
-                            <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                    type="button"
-                                    variant={metode === 'tunai' ? 'primary' : 'secondary'}
-                                    onClick={() => setMetode('tunai')}
-                                >
-                                    <Wallet className="size-4" aria-hidden />
-                                    Tunai
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant={metode === 'qris' ? 'primary' : 'secondary'}
-                                    onClick={() => setMetode('qris')}
-                                >
-                                    <QrCode className="size-4" aria-hidden />
-                                    QRIS
-                                </Button>
-                            </div>
-                        </div>
-                    )}
+                            {mode !== 'open_bill' && (
+                                <div className="grid grid-cols-2 gap-2">
+                                    <Button
+                                        type="button"
+                                        variant={metode === 'tunai' ? 'cashier' : 'neutral'}
+                                        onClick={() => setMetode('tunai')}
+                                    >
+                                        <Wallet className="size-4" aria-hidden />
+                                        Tunai
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant={metode === 'qris' ? 'cashier' : 'neutral'}
+                                        onClick={() => setMetode('qris')}
+                                    >
+                                        <QrCode className="size-4" aria-hidden />
+                                        QRIS
+                                    </Button>
+                                </div>
+                            )}
 
-                    <Button
-                        type="button"
-                        size="lg"
-                        fullWidth
-                        loading={processing}
-                        disabled={draft.length === 0 || (mode !== 'takeaway' && !selectedTable)}
-                        onClick={() => void processOrder()}
+                            <Button
+                                type="button"
+                                variant="cashier"
+                                size="lg"
+                                fullWidth
+                                loading={processing}
+                                disabled={draft.length === 0 || (mode !== 'takeaway' && !selectedTable)}
+                                onClick={() => void processOrder()}
+                            >
+                                {processLabel}
+                            </Button>
+                        </div>
+                    </aside>
+                </div>
+
+                {selectedBill && (
+                    <section
+                        id="bill-detail"
+                        className="scroll-mt-6 space-y-3 rounded-xl border border-emerald-200 bg-white p-4"
                     >
-                        {processLabel}
-                    </Button>
-                </CardContent>
-            </Card>
-
-            {selectedBill && (
-                <Card id="bill-detail" className="scroll-mt-6 border-primary-200">
-                    <CardHeader>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <p className="text-xs font-semibold tracking-wide text-primary-700 uppercase">
+                                <p className="text-xs font-semibold tracking-wide text-emerald-700 uppercase">
                                     {selectedBill.code}
                                 </p>
-                                <CardTitle className="mt-1">{selectedBill.tableName}</CardTitle>
+                                <h2 className="text-lg font-bold text-slate-800">{selectedBill.tableName}</h2>
                             </div>
                             <div className="text-right">
-                                <p className="text-xs text-muted">Total bill</p>
-                                <p className="text-xl font-bold text-primary-700">{formatRupiah(selectedBill.total)}</p>
+                                <p className="text-xs text-slate-500">Total bill</p>
+                                <p className="text-xl font-bold text-emerald-600">{formatRupiah(selectedBill.total)}</p>
                             </div>
                         </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
+
                         <div className="space-y-2">
                             {selectedBill.orders.map((order) => (
-                                <div key={order.id} className="rounded-button border border-line bg-canvas p-3">
+                                <div key={order.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
-                                            <ReceiptText className="size-4 text-muted" aria-hidden />
-                                            <span className="text-xs font-semibold text-ink">{order.code}</span>
+                                            <ReceiptText className="size-4 text-slate-400" aria-hidden />
+                                            <span className="text-xs font-semibold text-slate-700">{order.code}</span>
                                         </div>
                                         <StatusBadge status={order.status} />
                                     </div>
@@ -981,30 +1051,30 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                                         {order.items.map((item, index) => (
                                             <li key={`${order.id}-${index}`} className="space-y-0.5">
                                                 <div className="flex justify-between gap-3">
-                                                    <span className="text-ink">
-                                                        <span className="font-semibold text-primary-700">
+                                                    <span className="text-slate-700">
+                                                        <span className="font-semibold text-emerald-700">
                                                             {item.quantity}x
                                                         </span>{' '}
                                                         {item.name}
                                                     </span>
-                                                    <span className="text-muted">
+                                                    <span className="text-slate-500">
                                                         {formatRupiah(item.price * item.quantity)}
                                                     </span>
                                                 </div>
                                                 {item.modifiers.length > 0 && (
-                                                    <p className="pl-5 text-xs font-medium text-primary-700">
+                                                    <p className="pl-5 text-xs font-medium text-emerald-700">
                                                         {modifierText(item.modifiers)}
                                                     </p>
                                                 )}
                                                 {item.catatan && (
-                                                    <p className="pl-5 text-xs text-warning-strong">
+                                                    <p className="pl-5 text-xs text-amber-600">
                                                         Catatan: {item.catatan}
                                                     </p>
                                                 )}
                                             </li>
                                         ))}
                                     </ul>
-                                    <p className="mt-2 text-right text-sm font-bold text-ink">
+                                    <p className="mt-2 text-right text-sm font-bold text-slate-800">
                                         {formatRupiah(order.total)}
                                     </p>
                                 </div>
@@ -1012,23 +1082,24 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                         </div>
 
                         {selectedBill.paymentStatus && (
-                            <p className="text-sm font-semibold text-warning-strong">
+                            <p className="text-sm font-semibold text-amber-700">
                                 {paymentStatusLabel(selectedBill.paymentStatus)}
                             </p>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-                            <Button size="sm" variant="secondary" onClick={() => addToBill(selectedBill)}>
+                        <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+                            <Button size="sm" variant="neutral" onClick={() => addToBill(selectedBill)}>
                                 <Plus className="size-4" aria-hidden />
                                 Tambah Pesanan
                             </Button>
                             {selectedBill.paymentStatus === 'pending' && selectedBill.paymentLinkUrl && (
-                                <Button size="sm" variant="secondary" onClick={() => showBillQris(selectedBill)}>
+                                <Button size="sm" variant="neutral" onClick={() => showBillQris(selectedBill)}>
                                     Tampilkan QR
                                 </Button>
                             )}
                             <Button
                                 size="sm"
+                                variant="cashier"
                                 loading={processing}
                                 onClick={() => void closeBill(selectedBill, 'tunai')}
                             >
@@ -1037,6 +1108,7 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                             {selectedBill.paymentStatus !== 'pending' && (
                                 <Button
                                     size="sm"
+                                    variant="cashier"
                                     loading={processing}
                                     onClick={() => void closeBill(selectedBill, 'qris')}
                                 >
@@ -1044,29 +1116,25 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                                 </Button>
                             )}
                         </div>
-                    </CardContent>
-                </Card>
-            )}
+                    </section>
+                )}
 
-            {qris && (
-                <Card className="border-primary-200">
-                    <CardHeader>
-                        <div className="flex flex-wrap items-start justify-between gap-3">
+                {qris && (
+                    <div className="grid gap-4 rounded-xl border border-emerald-200 bg-white p-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center">
+                        <div className="flex items-center justify-between gap-3 sm:col-span-2">
                             <div>
-                                <CardTitle>QRIS {qris.code}</CardTitle>
-                                <CardDescription>
+                                <h2 className="text-sm font-semibold text-slate-700">QRIS {qris.code}</h2>
+                                <p className="text-xs text-slate-500">
                                     {qris.table}
                                     {qris.namaPelanggan ? ` · ${qris.namaPelanggan}` : ''}
-                                </CardDescription>
+                                </p>
                             </div>
-                            <span className="rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning-strong">
+                            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
                                 {qris.paymentStatus === 'paid' ? 'Lunas' : 'Menunggu pembayaran'}
                             </span>
                         </div>
-                    </CardHeader>
-                    <CardContent className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center">
                         {qris.qrSvg ? (
-                            <div className="mx-auto aspect-square w-full max-w-56 rounded-card border border-line bg-surface p-4">
+                            <div className="mx-auto aspect-square w-full max-w-56 rounded-xl border border-slate-200 bg-white p-4">
                                 <QrImage
                                     svg={qris.qrSvg}
                                     label={`QRIS ${qris.code}`}
@@ -1074,16 +1142,16 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                                 />
                             </div>
                         ) : (
-                            <p className="text-sm text-muted">
+                            <p className="text-sm text-slate-500">
                                 QR belum tersedia. Gunakan tautan pembayaran di samping.
                             </p>
                         )}
                         <div className="space-y-3">
                             <div>
-                                <p className="text-sm text-muted">Nominal pembayaran</p>
-                                <p className="text-2xl font-bold text-ink">{formatRupiah(qris.amountGross)}</p>
+                                <p className="text-sm text-slate-500">Nominal pembayaran</p>
+                                <p className="text-2xl font-bold text-slate-800">{formatRupiah(qris.amountGross)}</p>
                                 {qris.fee !== null && qris.fee > 0 && (
-                                    <p className="text-xs text-muted">
+                                    <p className="text-xs text-slate-500">
                                         Termasuk biaya layanan {formatRupiah(qris.fee)}.
                                     </p>
                                 )}
@@ -1092,14 +1160,14 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                                 href={qris.paymentLinkUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex min-h-11 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+                                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                             >
                                 Bayar sekarang
                             </a>
                             <div className="flex flex-wrap gap-2">
                                 <Button
                                     type="button"
-                                    variant="secondary"
+                                    variant="neutral"
                                     size="sm"
                                     loading={checkingQris}
                                     onClick={() => void checkQrisStatus()}
@@ -1107,67 +1175,228 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
                                     <RefreshCw className="size-4" aria-hidden />
                                     Cek status
                                 </Button>
-                                <Button type="button" variant="ghost" size="sm" onClick={() => setQris(null)}>
+                                <Button type="button" variant="neutral" size="sm" onClick={() => setQris(null)}>
                                     Tutup tampilan
                                 </Button>
                             </div>
                         </div>
-                    </CardContent>
-                </Card>
-            )}
+                    </div>
+                )}
 
-            {receipt && (
-                <Card className="border-success/30">
-                    <CardHeader>
+                {receipt && (
+                    <div className="space-y-3 rounded-xl border border-emerald-200 bg-white p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <CardTitle>Pesanan tunai selesai</CardTitle>
-                                <CardDescription>
+                                <h2 className="text-sm font-semibold text-slate-700">Pesanan tunai selesai</h2>
+                                <p className="text-xs text-slate-500">
                                     {receipt.code} · {receipt.table}
                                     {receipt.namaPelanggan ? ` · ${receipt.namaPelanggan}` : ''}
-                                </CardDescription>
+                                </p>
                             </div>
-                            <span className="rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success-strong">
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
                                 Lunas tunai
                             </span>
                         </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                        <p className="text-2xl font-bold text-primary-700">{formatRupiah(receipt.total)}</p>
+                        <p className="text-2xl font-bold text-emerald-600">{formatRupiah(receipt.total)}</p>
                         <ul className="space-y-1 text-sm">
                             {receipt.items.map((item, index) => (
                                 <li key={`${item.name}-${index}`} className="flex justify-between gap-3">
-                                    <span className="text-ink">
+                                    <span className="text-slate-700">
                                         {item.quantity}x {item.name}
                                         {item.modifiers.length > 0 && (
-                                            <span className="block text-xs text-primary-700">
+                                            <span className="block text-xs text-emerald-700">
                                                 {modifierText(item.modifiers)}
                                             </span>
                                         )}
                                         {item.catatan && (
-                                            <span className="block text-xs text-warning-strong">
+                                            <span className="block text-xs text-amber-600">
                                                 Catatan: {item.catatan}
                                             </span>
                                         )}
                                     </span>
-                                    <span className="shrink-0 font-semibold text-ink">
+                                    <span className="shrink-0 font-semibold text-slate-800">
                                         {formatRupiah(item.price * item.quantity)}
                                     </span>
                                 </li>
                             ))}
                         </ul>
                         <div className="flex flex-wrap gap-2">
-                            <Button type="button" size="sm" onClick={() => window.print()}>
+                            <Button type="button" variant="cashier" size="sm" onClick={() => window.print()}>
                                 <Printer className="size-4" aria-hidden />
                                 Cetak struk 80mm
                             </Button>
-                            <Button type="button" variant="secondary" size="sm" onClick={() => setReceipt(null)}>
+                            <Button type="button" variant="neutral" size="sm" onClick={() => setReceipt(null)}>
                                 Tutup ringkasan
                             </Button>
                         </div>
-                    </CardContent>
-                </Card>
-            )}
+                    </div>
+                )}
+
+                <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h2 className="text-sm font-semibold text-slate-700">Pesanan Hari Ini</h2>
+                            <p className="text-xs text-slate-500">
+                                {paidOrders.length} lunas • {formatRupiah(paidTotal)}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                            {(
+                                [
+                                    { value: 'semua', label: 'Semua' },
+                                    { value: 'menunggu', label: 'Menunggu Bayar' },
+                                    { value: 'lunas', label: 'Lunas' },
+                                    { value: 'kedaluwarsa', label: 'Kedaluwarsa' },
+                                ] as const
+                            ).map((option) => (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    onClick={() => setStatusFilter(option.value)}
+                                    className={cn(
+                                        'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                                        statusFilter === option.value
+                                            ? 'bg-slate-800 text-white'
+                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                                    )}
+                                >
+                                    {option.label}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {bills.length > 0 && (
+                        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
+                            <div className="mb-2 flex items-center justify-between">
+                                <p className="text-xs font-semibold tracking-wide text-emerald-700 uppercase">
+                                    Bill aktif
+                                </p>
+                                <span className="text-xs font-semibold text-emerald-700">{bills.length}</span>
+                            </div>
+                            <div className="space-y-1.5">
+                                {bills.map((bill) => (
+                                    <div
+                                        key={bill.code}
+                                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-slate-800">{bill.tableName}</p>
+                                            <p className="text-xs text-slate-500">
+                                                {bill.code} · {bill.orders.length} pesanan
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-sm font-bold text-emerald-700">
+                                                {formatRupiah(bill.total)}
+                                            </span>
+                                            <Button size="sm" variant="neutral" onClick={() => addToBill(bill)}>
+                                                Tambah
+                                            </Button>
+                                            <Button size="sm" variant="cashier" onClick={() => viewBill(bill)}>
+                                                Tutup
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {ordersError && (
+                        <p
+                            role="alert"
+                            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+                        >
+                            {ordersError}
+                        </p>
+                    )}
+
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
+                            <thead>
+                                <tr className="border-b border-slate-200 text-xs text-slate-500">
+                                    <th className="py-2 pr-3 font-medium">Kode</th>
+                                    <th className="px-3 py-2 font-medium">Pelanggan / Meja</th>
+                                    <th className="px-3 py-2 font-medium">Waktu</th>
+                                    <th className="px-3 py-2 font-medium">Metode</th>
+                                    <th className="px-3 py-2 font-medium">Status</th>
+                                    <th className="px-3 py-2 text-right font-medium">Total</th>
+                                    <th className="py-2 pl-3 text-right font-medium">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {ordersLoading ? (
+                                    <tr>
+                                        <td colSpan={7} className="py-6 text-center text-xs text-slate-400">
+                                            Memuat pesanan...
+                                        </td>
+                                    </tr>
+                                ) : filteredOrders.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={7} className="py-6 text-center text-xs text-slate-400">
+                                            Belum ada pesanan pada filter ini.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    filteredOrders.map((order) => {
+                                        const pill = orderStatusPill(order);
+
+                                        return (
+                                            <tr key={order.id} className="hover:bg-slate-50">
+                                                <td className="py-2.5 pr-3 font-mono text-xs font-semibold text-slate-700">
+                                                    {order.code}
+                                                </td>
+                                                <td className="px-3 py-2.5 text-slate-700">{customerLabel(order)}</td>
+                                                <td className="px-3 py-2.5 text-xs text-slate-500">
+                                                    {formatTime(order.createdAt)}
+                                                </td>
+                                                <td className="px-3 py-2.5 text-xs text-slate-600">
+                                                    {methodLabel(order)}
+                                                </td>
+                                                <td className="px-3 py-2.5">
+                                                    <span
+                                                        className={cn(
+                                                            'rounded-full px-2 py-0.5 text-xs font-medium',
+                                                            pill.className,
+                                                        )}
+                                                    >
+                                                        {pill.label}
+                                                    </span>
+                                                </td>
+                                                <td className="px-3 py-2.5 text-right font-semibold text-slate-800">
+                                                    {formatRupiah(order.total)}
+                                                </td>
+                                                <td className="py-2.5 pl-3 text-right">
+                                                    <div className="flex justify-end gap-1">
+                                                        {order.status === 'menunggu_pembayaran' && (
+                                                            <Button
+                                                                variant="cashier"
+                                                                size="sm"
+                                                                loading={processingId === order.id}
+                                                                onClick={() => onConfirmCash(order)}
+                                                            >
+                                                                Tandai Lunas
+                                                            </Button>
+                                                        )}
+                                                        <Button
+                                                            variant="neutral"
+                                                            size="sm"
+                                                            onClick={() => onPrint(order)}
+                                                        >
+                                                            Cetak
+                                                        </Button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
 
             {customizer && (
                 <MenuCustomizer
@@ -1180,6 +1409,6 @@ export function KasirWorkspace({ restaurantName, pengaturan, onChanged }: KasirW
 
             {receipt !== null &&
                 createPortal(<PrintReceipt order={receipt} restaurantName={restaurantName} />, document.body)}
-        </section>
+        </div>
     );
 }

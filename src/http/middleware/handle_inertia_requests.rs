@@ -8,7 +8,8 @@ pub struct HandleInertiaRequests;
 impl inertia::Middleware for HandleInertiaRequests {
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         let staf: Option<Staf> = request.user().await?;
-        let peran = staf.map(|staf| staf.peran);
+        let peran = staf.as_ref().map(|staf| staf.peran.clone());
+        let staf_email = staf.map(|staf| staf.email);
         let pengaturan = Pengaturan::current().await?;
 
         Ok(props! {
@@ -16,6 +17,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             restaurantName => pengaturan.nama_toko,
             jamBuka => pengaturan.jam_buka,
             peran => peran,
+            stafEmail => staf_email,
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }

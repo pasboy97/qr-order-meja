@@ -123,11 +123,13 @@ Pesanan take away memakai `pesanan.meja_id = NULL`, `tipe = takeaway`, dan `nama
 
 ### Mode Kasir
 
-Alur utama Kasir selalu: pilih mode, pilih menu dan modifier, periksa ringkasan, lalu pilih meja atau pembayaran pada langkah terakhir.
+Halaman Kasir memakai layout ringkas tiga zona: katalog menu di kiri, ringkasan pesanan dan pembayaran di kanan, serta pesanan hari ini di bawah. Alur utamanya selalu: pilih mode, pilih menu dan modifier, periksa ringkasan, lalu pilih meja atau pembayaran pada langkah terakhir.
 
 - **Open Bill**: pesanan masuk dapur sebelum dibayar. Daftar bill aktif menampilkan meja, total berjalan, dan jumlah pesanan. Item baru otomatis ditambahkan ke bill meja yang masih aktif, atau membuat bill baru bila belum ada. Bill ditutup dengan tunai atau QRIS.
 - **Take Away**: tanpa meja, nama pelanggan opsional, lalu bayar tunai atau QRIS di awal.
 - **Bayar di Tempat**: pilih meja pada langkah terakhir, lalu bayar tunai atau QRIS di awal. Pesanan ini tidak digabung ke open bill meski meja sedang punya bill aktif.
+
+Katalog menu memiliki pencarian, filter kategori, tombol **Opsi** untuk membuka modal modifier/catatan, dan tombol **+** untuk tambah cepat. Menu dengan modifier wajib selalu membuka modal terlebih dahulu.
 
 Ringkasan harian dan daftar pesanan hari ini tetap tersedia di bawah alur transaksi agar tidak mengganggu proses input.
 

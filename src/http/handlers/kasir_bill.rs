@@ -18,12 +18,17 @@ use crate::support::qr;
 #[validate(authenticated)]
 pub struct CreateBill {
     meja_id: i64,
+    #[serde(default)]
+    nama_pelanggan: Option<String>,
     items: Vec<OrderLine>,
 }
 
 #[laravel::input]
+#[serde(rename_all = "camelCase")]
 #[validate(authenticated)]
 pub struct AddBillOrder {
+    #[serde(default)]
+    nama_pelanggan: Option<String>,
     items: Vec<OrderLine>,
 }
 
@@ -278,6 +283,19 @@ async fn open_bill_for_meja(
     .await
 }
 
+fn normalisasi_nama_pelanggan(value: Option<&str>) -> laravel::Result<Option<String>> {
+    let nama = value
+        .map(str::trim)
+        .filter(|nama| !nama.is_empty())
+        .map(ToOwned::to_owned);
+
+    if nama.as_deref().is_some_and(|nama| nama.chars().count() > 100) {
+        return Err(laravel::abort_with(422, "Nama pelanggan maksimal 100 karakter."));
+    }
+
+    Ok(nama)
+}
+
 pub async fn tables() -> laravel::Result<Json<Vec<TableOption>>> {
     let rows = db::query!("SELECT id, nama FROM meja WHERE aktif = 1 ORDER BY id")
         .select_as::<TableOption>()
@@ -287,9 +305,7 @@ pub async fn tables() -> laravel::Result<Json<Vec<TableOption>>> {
 }
 
 pub async fn menu() -> laravel::Result<Json<Vec<MenuView>>> {
-    let menus = menu_catalog().await?.into_iter().filter(|menu| menu.tersedia).collect();
-
-    Ok(Json(menus))
+    Ok(Json(menu_catalog().await?))
 }
 
 pub async fn index() -> laravel::Result<Json<Vec<OpenBill>>> {
@@ -310,6 +326,7 @@ pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<O
     let now = laravel::now().timestamp().as_second();
     let date = laravel::now().strftime("%y%m%d").to_string();
     let meja_id = input.meja_id;
+    let nama_pelanggan = normalisasi_nama_pelanggan(input.nama_pelanggan.as_deref())?;
     let pengaturan = Pengaturan::current().await?;
 
     let bill_id = db::transaction(async |tx| {
@@ -342,7 +359,7 @@ pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<O
                 bill_id: Some(bill_id),
                 status: "open_bill",
                 tipe: "dine_in",
-                nama_pelanggan: None,
+                nama_pelanggan: nama_pelanggan.as_deref(),
                 dibayar_pada: None,
                 items: &input.items,
                 pengaturan: &pengaturan,
@@ -364,6 +381,7 @@ pub async fn store(Valid(input): Valid<CreateBill>) -> laravel::Result<Created<O
 pub async fn add(Params(meja_id): Params<i64>, Valid(input): Valid<AddBillOrder>) -> laravel::Result<Json<OpenBill>> {
     let now = laravel::now().timestamp().as_second();
     let date = laravel::now().strftime("%y%m%d").to_string();
+    let nama_pelanggan = normalisasi_nama_pelanggan(input.nama_pelanggan.as_deref())?;
     let pengaturan = Pengaturan::current().await?;
 
     let bill_id = db::transaction(async |tx| {
@@ -394,7 +412,7 @@ pub async fn add(Params(meja_id): Params<i64>, Valid(input): Valid<AddBillOrder>
                 bill_id: Some(bill_id),
                 status: "open_bill",
                 tipe: "dine_in",
-                nama_pelanggan: None,
+                nama_pelanggan: nama_pelanggan.as_deref(),
                 dibayar_pada: None,
                 items: &input.items,
                 pengaturan: &pengaturan,
