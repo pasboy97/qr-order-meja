@@ -146,14 +146,6 @@ interface KasirWorkspaceProps {
 
 type StatusFilter = 'semua' | 'menunggu' | 'lunas' | 'kedaluwarsa';
 
-function storeInitials(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    const first = parts[0]?.[0] ?? 'K';
-    const second = parts[1]?.[0] ?? parts[0]?.[1] ?? 'S';
-
-    return `${first}${second}`.toUpperCase();
-}
-
 function orderBucket(order: KasirOrder): Exclude<StatusFilter, 'semua'> {
     if (order.status === 'menunggu_pembayaran' || order.status === 'open_bill') {
         return 'menunggu';
@@ -822,27 +814,6 @@ export function KasirWorkspace({
     return (
         <div className="-mx-4 -my-6 min-h-[calc(100vh-4rem)] bg-slate-100 p-4 sm:-mx-6 sm:p-6">
             <div className="mx-auto max-w-7xl space-y-4">
-                <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3">
-                    <div className="flex items-center gap-2">
-                        <div className="grid size-9 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">
-                            {storeInitials(restaurantName)}
-                        </div>
-                        <div>
-                            <h1 className="text-base leading-tight font-bold text-slate-800">
-                                {restaurantName} — Kasir
-                            </h1>
-                            <p className="text-xs text-slate-500">Mode Cepat • Minim Scroll</p>
-                        </div>
-                    </div>
-                    <div className="text-right">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
-                            <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
-                            Shift Aktif
-                        </span>
-                        {stafEmail && <p className="mt-1 text-[11px] text-slate-500">{stafEmail}</p>}
-                    </div>
-                </header>
-
                 <div className="rounded-xl border border-slate-200 bg-white p-2">
                     <div role="tablist" aria-label="Mode transaksi kasir" className="grid gap-2 sm:grid-cols-3">
                         {modeOptions.map((option) => {
@@ -869,6 +840,16 @@ export function KasirWorkspace({
                                 </button>
                             );
                         })}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-1 pt-2">
+                        <p className="text-xs text-slate-500">Mode Cepat • Minim Scroll</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700">
+                                <span className="size-2 rounded-full bg-emerald-500" aria-hidden />
+                                Shift Aktif
+                            </span>
+                            {stafEmail && <span className="text-[11px] text-slate-500">{stafEmail}</span>}
+                        </div>
                     </div>
                 </div>
 
