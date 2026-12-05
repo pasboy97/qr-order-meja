@@ -1,0 +1,181 @@
+@import 'tailwindcss';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@theme static {
+    --font-sans:
+        'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-primary-50: #eff6ff;
+    --color-primary-100: #dbeafe;
+    --color-primary-200: #bfdbfe;
+    --color-primary-300: #93c5fd;
+    --color-primary-400: #60a5fa;
+    --color-primary-500: #3b82f6;
+    --color-primary-600: #2563eb;
+    --color-primary-700: #1d4ed8;
+    --color-primary-800: #1e40af;
+    --color-primary-900: #1e3a8a;
+
+    --color-canvas: #f8fafc;
+    --color-surface: #ffffff;
+    --color-line: #e2e8f0;
+    --color-ink: #0f172a;
+    --color-muted: #475569;
+
+    --color-success: #16a34a;
+    --color-warning: #d97706;
+    --color-error: #dc2626;
+    --color-success-strong: #166534;
+    --color-warning-strong: #92400e;
+    --color-error-strong: #b91c1c;
+
+    --text-base: 1rem;
+    --text-base--line-height: 1.6;
+    --text-lg: 1.125rem;
+    --text-lg--line-height: 1.55;
+    --text-h1: 2.5rem;
+    --text-h1--line-height: 1.15;
+
+    --radius-button: 0.5rem;
+    --radius-card: 0.75rem;
+    --shadow-card: 0 1px 3px 0 rgb(15 23 42 / 0.08);
+}
+
+@layer base {
+    html {
+        background-color: var(--color-canvas);
+        color: var(--color-ink);
+    }
+
+    body {
+        min-height: 100vh;
+        background-color: var(--color-canvas);
+        font-family: var(--font-sans);
+        font-size: var(--text-base);
+        line-height: var(--text-base--line-height);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    h1,
+    h2,
+    h3 {
+        color: var(--color-ink);
+        font-weight: 700;
+        letter-spacing: -0.015em;
+    }
+
+    ::selection {
+        background-color: var(--color-primary-100);
+        color: var(--color-primary-900);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-primary-600);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+.print-ticket {
+    display: none;
+}
+
+@media print {
+    @page ticket {
+        size: 80mm auto;
+        margin: 4mm;
+    }
+
+    body:has(.print-ticket) > * {
+        display: none !important;
+    }
+
+    body:has(.print-ticket) > .print-ticket {
+        page: ticket;
+        display: block !important;
+        width: 72mm;
+        color: #000;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.45;
+    }
+
+    .print-ticket-header {
+        padding-bottom: 6px;
+        border-bottom: 1px dashed #000;
+        text-align: center;
+    }
+
+    .print-ticket-restaurant {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    .print-ticket-label {
+        font-size: 10px;
+        letter-spacing: 0.12em;
+    }
+
+    .print-ticket-meta {
+        padding: 8px 0;
+        border-bottom: 1px dashed #000;
+    }
+
+    .print-ticket-meta p,
+    .print-ticket-total {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .print-ticket-meta span:first-child {
+        font-weight: 600;
+    }
+
+    .print-ticket-items {
+        padding: 8px 0;
+        border-bottom: 1px dashed #000;
+        list-style: none;
+    }
+
+    .print-ticket-items li {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 1px 0;
+    }
+
+    .print-ticket-items li span:first-child {
+        flex: 1;
+    }
+
+    .print-ticket-total {
+        padding-top: 6px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .print-ticket-footer {
+        padding-top: 10px;
+        text-align: center;
+    }
+}

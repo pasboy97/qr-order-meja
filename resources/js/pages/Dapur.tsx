@@ -1,0 +1,457 @@
+import { AlertTriangle, ChefHat, CircleCheck, Clock3, Printer, Wifi, WifiOff } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { StatusBadge } from '../components/ui/StatusBadge';
+import { cn } from '../components/ui/cn';
+import { apiErrorMessage, apiRequest } from '../lib/api';
+import { formatRupiah } from '../lib/format';
+
+interface Props {
+    restaurantName: string;
+}
+
+type KitchenStatus = 'dibayar' | 'diproses' | 'siap';
+
+interface OrderItem {
+    name: string;
+    price: number;
+    quantity: number;
+}
+
+interface KitchenOrder {
+    id: number;
+    code: string;
+    table: string;
+    createdAt: number;
+    status: KitchenStatus;
+    total: number;
+    printed: boolean;
+    items: OrderItem[];
+}
+
+interface KitchenColumnDefinition {
+    status: KitchenStatus;
+    title: string;
+    hint: string;
+    empty: string;
+    emptyHint: string;
+}
+
+const columns: KitchenColumnDefinition[] = [
+    {
+        status: 'dibayar',
+        title: 'Baru',
+        hint: 'Sudah dibayar, menunggu dimasak.',
+        empty: 'Belum ada pesanan masuk.',
+        emptyHint: 'Pesanan muncul di sini setelah pembayaran diterima.',
+    },
+    {
+        status: 'diproses',
+        title: 'Diproses',
+        hint: 'Sedang dimasak di dapur.',
+        empty: 'Tidak ada pesanan diproses.',
+        emptyHint: 'Tekan "Mulai Proses" pada pesanan baru.',
+    },
+    {
+        status: 'siap',
+        title: 'Siap',
+        hint: 'Menunggu diantar ke meja.',
+        empty: 'Belum ada pesanan siap.',
+        emptyHint: 'Tekan "Tandai Siap" setelah masakan selesai.',
+    },
+];
+
+const nextStatus: Partial<Record<KitchenStatus, KitchenStatus>> = {
+    dibayar: 'diproses',
+    diproses: 'siap',
+};
+
+function formatOrderTime(timestamp: number): string {
+    const date = new Date(timestamp * 1000);
+
+    return `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`;
+}
+
+function csrfHeaders(): Record<string, string> {
+    const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content;
+
+    return token ? { 'X-CSRF-TOKEN': token } : {};
+}
+
+function ConnectionBadge({ online }: { online: boolean }) {
+    return (
+        <span
+            role="status"
+            aria-live="polite"
+            className={cn(
+                'inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm font-semibold',
+                online
+                    ? 'border-success/30 bg-success/10 text-success-strong'
+                    : 'border-error/30 bg-error/10 text-error-strong',
+            )}
+        >
+            {online ? <Wifi className="size-4" aria-hidden /> : <WifiOff className="size-4" aria-hidden />}
+            {online ? 'Terhubung' : 'Terputus, menyambung ulang'}
+        </span>
+    );
+}
+
+interface OrderCardProps {
+    order: KitchenOrder;
+    highlighted: boolean;
+    advancing: boolean;
+    onAdvance: (id: number) => void;
+    onPrint: (order: KitchenOrder) => void;
+}
+
+function KitchenOrderCard({ order, highlighted, advancing, onAdvance, onPrint }: OrderCardProps) {
+    const next = nextStatus[order.status];
+
+    return (
+        <Card className={cn('overflow-hidden', highlighted && 'ring-2 ring-primary-200')}>
+            <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+                <div className="min-w-0">
+                    <p className="text-xs font-semibold tracking-wide text-muted uppercase">{order.code}</p>
+                    <p className="mt-0.5 text-lg font-bold text-ink">{order.table}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+                        <Clock3 className="size-3.5" aria-hidden />
+                        {formatOrderTime(order.createdAt)}
+                    </span>
+                    <StatusBadge status={order.status} />
+                </div>
+            </div>
+
+            <div className="space-y-2 px-4 py-3">
+                <ul className="space-y-1 text-sm">
+                    {order.items.map((item) => (
+                        <li key={item.name} className="flex justify-between gap-3">
+                            <span className="text-ink">
+                                <span className="font-semibold text-primary-700">{item.quantity}x</span> {item.name}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+                <div className="flex justify-between gap-3 border-t border-line pt-2 text-sm font-bold text-ink">
+                    <span>Total</span>
+                    <span>{formatRupiah(order.total)}</span>
+                </div>
+            </div>
+
+            <div className="flex items-center gap-2 border-t border-line bg-canvas/60 px-4 py-3">
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Cetak tiket ${order.code}`}
+                    onClick={() => onPrint(order)}
+                >
+                    <Printer className="size-4" aria-hidden />
+                    Cetak
+                </Button>
+                {next ? (
+                    <Button size="sm" className="flex-1" loading={advancing} onClick={() => onAdvance(order.id)}>
+                        {next === 'diproses' ? 'Mulai Proses' : 'Tandai Siap'}
+                    </Button>
+                ) : (
+                    <p className="flex flex-1 items-center justify-end gap-1.5 text-sm font-semibold text-success-strong">
+                        <CircleCheck className="size-4" aria-hidden />
+                        Menunggu diantar
+                    </p>
+                )}
+            </div>
+        </Card>
+    );
+}
+
+interface KitchenColumnProps {
+    column: KitchenColumnDefinition;
+    orders: KitchenOrder[];
+    recentId: number | null;
+    advancingId: number | null;
+    onAdvance: (id: number) => void;
+    onPrint: (order: KitchenOrder) => void;
+}
+
+function KitchenColumn({ column, orders, recentId, advancingId, onAdvance, onPrint }: KitchenColumnProps) {
+    return (
+        <section
+            aria-labelledby={`kolom-${column.status}`}
+            className="flex min-h-[18rem] min-w-0 flex-col rounded-card border border-line bg-surface md:min-h-0"
+        >
+            <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+                <div>
+                    <h2 id={`kolom-${column.status}`} className="text-lg font-bold">
+                        {column.title}
+                    </h2>
+                    <p className="text-xs text-muted">{column.hint}</p>
+                </div>
+                <span
+                    aria-label={`${orders.length} pesanan`}
+                    className="inline-flex min-w-8 items-center justify-center rounded-full bg-primary-50 px-2 py-1 text-sm font-bold text-primary-700"
+                >
+                    {orders.length}
+                </span>
+            </header>
+
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3">
+                {orders.length === 0 ? (
+                    <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-line px-4 py-8 text-center">
+                        <ChefHat className="size-6 text-muted/60" aria-hidden />
+                        <p className="text-sm font-semibold text-ink">{column.empty}</p>
+                        <p className="max-w-56 text-xs text-muted">{column.emptyHint}</p>
+                    </div>
+                ) : (
+                    orders.map((order) => (
+                        <KitchenOrderCard
+                            key={order.id}
+                            order={order}
+                            highlighted={order.id === recentId}
+                            advancing={order.id === advancingId}
+                            onAdvance={onAdvance}
+                            onPrint={onPrint}
+                        />
+                    ))
+                )}
+            </div>
+        </section>
+    );
+}
+
+function PrintTicket({ order, restaurantName }: { order: KitchenOrder; restaurantName: string }) {
+    return (
+        <article className="print-ticket" aria-hidden="true">
+            <header className="print-ticket-header">
+                <p className="print-ticket-restaurant">{restaurantName}</p>
+                <p className="print-ticket-label">TIKET DAPUR</p>
+            </header>
+
+            <div className="print-ticket-meta">
+                <p>
+                    <span>Kode</span>
+                    <span>{order.code}</span>
+                </p>
+                <p>
+                    <span>Meja</span>
+                    <span>{order.table}</span>
+                </p>
+                <p>
+                    <span>Jam pesan</span>
+                    <span>{formatOrderTime(order.createdAt)}</span>
+                </p>
+            </div>
+
+            <ul className="print-ticket-items">
+                {order.items.map((item) => (
+                    <li key={item.name}>
+                        <span>
+                            {item.quantity}x {item.name}
+                        </span>
+                        <span>{formatRupiah(item.price * item.quantity)}</span>
+                    </li>
+                ))}
+            </ul>
+
+            <p className="print-ticket-total">
+                <span>Total</span>
+                <span>{formatRupiah(order.total)}</span>
+            </p>
+            <p className="print-ticket-footer">Sudah dibayar. Proses sesuai urutan masuk.</p>
+        </article>
+    );
+}
+
+export default function Dapur({ restaurantName }: Props) {
+    const [orders, setOrders] = useState<KitchenOrder[]>([]);
+    const [recentId, setRecentId] = useState<number | null>(null);
+    const [printQueue, setPrintQueue] = useState<KitchenOrder[]>([]);
+    const [online, setOnline] = useState(false);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [advancingId, setAdvancingId] = useState<number | null>(null);
+    const claimedIds = useRef<Set<number>>(new Set());
+    const claimingIds = useRef<Set<number>>(new Set());
+
+    const claimPrint = useCallback(async (order: KitchenOrder) => {
+        if (claimedIds.current.has(order.id) || claimingIds.current.has(order.id)) {
+            return;
+        }
+
+        claimingIds.current.add(order.id);
+
+        try {
+            const result = await apiRequest<{ print: boolean }>(`/api/dapur/pesanan/${order.id}/cetak`, {
+                method: 'POST',
+                headers: csrfHeaders(),
+            });
+
+            claimedIds.current.add(order.id);
+
+            if (result.print) {
+                setPrintQueue((current) =>
+                    current.some((queued) => queued.id === order.id) ? current : [...current, order],
+                );
+            }
+        } catch (failure) {
+            setError(apiErrorMessage(failure));
+        } finally {
+            claimingIds.current.delete(order.id);
+        }
+    }, []);
+
+    const loadOrders = useCallback(async () => {
+        try {
+            const data = await apiRequest<KitchenOrder[]>('/api/dapur/pesanan', { method: 'GET' });
+
+            setOrders(data);
+            setError(null);
+
+            for (const order of data) {
+                if (!order.printed) {
+                    void claimPrint(order);
+                }
+            }
+        } catch (failure) {
+            setError(apiErrorMessage(failure));
+        } finally {
+            setLoading(false);
+        }
+    }, [claimPrint]);
+
+    useEffect(() => {
+        void loadOrders();
+
+        const source = new EventSource('/api/dapur/stream');
+        const refresh = () => {
+            setOnline(true);
+            void loadOrders();
+        };
+
+        source.onopen = refresh;
+        source.onerror = () => setOnline(false);
+        source.addEventListener('pesanan_baru', refresh);
+        source.addEventListener('status_berubah', refresh);
+        source.addEventListener('ping', () => setOnline(true));
+
+        return () => source.close();
+    }, [loadOrders]);
+
+    useEffect(() => {
+        if (!recentId) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setRecentId(null), 700);
+
+        return () => window.clearTimeout(timer);
+    }, [recentId]);
+
+    const ticketOrder = printQueue[0] ?? null;
+
+    useEffect(() => {
+        if (!ticketOrder) {
+            return;
+        }
+
+        const clearTicket = () => setPrintQueue((current) => current.slice(1));
+        const frame = window.requestAnimationFrame(() => window.print());
+
+        window.addEventListener('afterprint', clearTicket);
+
+        return () => {
+            window.cancelAnimationFrame(frame);
+            window.removeEventListener('afterprint', clearTicket);
+        };
+    }, [ticketOrder]);
+
+    async function advanceOrder(id: number) {
+        const order = orders.find((candidate) => candidate.id === id);
+        const next = order ? nextStatus[order.status] : undefined;
+
+        if (!order || !next) {
+            return;
+        }
+
+        setAdvancingId(id);
+        setError(null);
+
+        try {
+            await apiRequest(`/api/dapur/pesanan/${id}/status`, {
+                method: 'PATCH',
+                headers: csrfHeaders(),
+                body: JSON.stringify({ status: next }),
+            });
+            setRecentId(id);
+            await loadOrders();
+        } catch (failure) {
+            setError(apiErrorMessage(failure));
+            await loadOrders();
+        } finally {
+            setAdvancingId(null);
+        }
+    }
+
+    function enqueuePrint(order: KitchenOrder) {
+        setPrintQueue((current) => (current.some((queued) => queued.id === order.id) ? current : [...current, order]));
+    }
+
+    const groupedOrders = columns.map((column) => ({
+        column,
+        orders: orders.filter((order) => order.status === column.status),
+    }));
+
+    return (
+        <div className="flex h-full min-h-0 flex-col gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h1 className="text-xl font-bold sm:text-2xl">Layar Dapur</h1>
+                    <p className="text-sm text-muted">
+                        Pesanan yang sudah dibayar masuk ke kolom Baru. Klik Cetak untuk tiket kertas 80mm.
+                    </p>
+                </div>
+                <ConnectionBadge online={online} />
+            </div>
+
+            {!online && (
+                <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-button border border-error/30 bg-error/10 px-4 py-3 text-sm text-error-strong"
+                >
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <p>Koneksi terputus. Layar mencoba menyambung ulang dan memuat data terbaru saat tersambung.</p>
+                </div>
+            )}
+
+            {error && (
+                <div
+                    role="alert"
+                    className="rounded-button border border-error/30 bg-error/10 px-4 py-3 text-sm text-error-strong"
+                >
+                    {error}
+                </div>
+            )}
+
+            {loading && <p className="text-sm text-muted">Memuat pesanan...</p>}
+
+            <div className="grid min-h-0 flex-1 gap-4 md:grid-cols-3">
+                {groupedOrders.map(({ column, orders: columnOrders }) => (
+                    <KitchenColumn
+                        key={column.status}
+                        column={column}
+                        orders={columnOrders}
+                        recentId={recentId}
+                        advancingId={advancingId}
+                        onAdvance={advanceOrder}
+                        onPrint={enqueuePrint}
+                    />
+                ))}
+            </div>
+
+            {ticketOrder !== null &&
+                createPortal(<PrintTicket order={ticketOrder} restaurantName={restaurantName} />, document.body)}
+        </div>
+    );
+}

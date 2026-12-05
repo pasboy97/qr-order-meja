@@ -1,0 +1,153 @@
+# QR Order Meja
+
+QR Order Meja adalah aplikasi pemesanan makanan lewat QR meja dengan pembayaran QRIS dan layar serta printer dapur.
+
+## Fitur Utama
+
+- Order makanan lewat scan QR meja. Setiap meja punya token dan QR unik yang membuka menu dengan nama meja sudah terisi.
+- Menu digital interaktif per kategori, dengan keranjang, ubah jumlah, total rupiah, dan penanda menu habis.
+- Layar dapur yang menerima pesanan baru, menampilkan kolom Baru, Diproses, dan Siap, serta mencetak tiket pesanan ke printer dapur.
+- Pembayaran mandiri dengan QRIS melalui SumoPod Managed Payment, lengkap dengan masa berlaku, status pembayaran, dan pembaruan status pesanan.
+- Login staf, kelola menu, kelola meja, dan cetak QR meja.
+
+## Stack
+
+- Rust dengan Laravel for Rust (Axum dan Tokio).
+- SQLite sebagai database utama dan penyimpanan sesi.
+- Inertia v3, React, TypeScript, dan Tailwind CSS untuk antarmuka.
+- Vite Plus untuk build frontend. Node.js hanya dipakai saat build, bukan runtime server.
+- Lucide untuk ikon, crate `qrcode` untuk QR meja, dan SumoPod Managed Payment untuk QRIS.
+- Server-Sent Events untuk pembaruan layar dapur dan status pesanan pelanggan.
+
+## Tangkapan Layar
+
+Belum ada berkas tangkapan layar halaman menu, pembayaran QRIS, dan layar dapur di repositori ini. Screenshot perlu diambil dari aplikasi yang berjalan sebelum ditambahkan ke README.
+
+## Menjalankan di Lokal
+
+### Prasyarat
+
+- Rust 1.99 atau lebih baru.
+- Node.js 22.18+, 24.11+, atau 26+, beserta npm.
+- SQLite tidak perlu dijalankan sebagai layanan terpisah. Database dibuat sebagai file di `storage/app/database.sqlite`.
+
+### Langkah
+
+1. Siapkan environment.
+
+   ```shell
+   cp .env.example .env
+   laravel key:generate
+   ```
+
+   Jika perintah `laravel` belum tersedia, gunakan `cargo run -- key:generate`. Sesuaikan `APP_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, dan variabel SumoPod di `.env`.
+
+2. Build frontend.
+
+   ```shell
+   npm install
+   npm run build
+   ```
+
+3. Jalankan migrasi dan seed akun staf.
+
+   ```shell
+   laravel migrate
+   laravel db:seed
+   ```
+
+   Jika memakai binary langsung, jalankan `cargo run -- migrate` lalu `cargo run -- db:seed`. Untuk membangun ulang database lokal dari awal, gunakan `laravel migrate:fresh --seed`.
+
+4. Jalankan server.
+
+   ```shell
+   cargo run
+   ```
+
+   Server berjalan di `http://localhost:8000`. Untuk build production, jalankan `cargo build --release` lalu jalankan `target/release/qr-order-meja` dari direktori proyek.
+
+### Menguji Pembayaran QRIS Sandbox
+
+Isi `SUMOPOD_API_KEY` dan `SUMOPOD_WEBHOOK_SECRET` dari dashboard sandbox SumoPod, lalu gunakan `SUMOPOD_BASE_URL=https://api-pay-sandbox.sumopod.com`. Atur `QRIS_EXPIRY_MINUTES=15` atau sesuai kebutuhan. Daftarkan URL webhook publik yang mengarah ke `/api/sumopod/notifikasi`, misalnya melalui tunnel saat pengembangan lokal. Setelah itu, buat pesanan dari halaman menu dan selesaikan pembayaran di sandbox SumoPod.
+
+### Menyiapkan Printer Dapur
+
+Buka `/dapur` di perangkat dapur, lalu jalankan Chrome dengan opsi `--kiosk-printing` agar tiket 80mm tercetak tanpa dialog. Tanpa opsi tersebut, browser tetap menampilkan dialog cetak.
+
+## Alur Singkat
+
+### Pelanggan
+
+1. Pelanggan memindai QR di meja dan membuka `/m/:tokenMeja`.
+2. Pelanggan memilih menu, mengubah jumlah di keranjang, lalu menekan "Kirim Pesanan & Bayar".
+3. Halaman `/pesanan/:kode` menampilkan QRIS, nominal, dan hitung mundur pembayaran.
+4. Setelah pembayaran diterima, pesanan masuk ke dapur dan statusnya dapat diikuti sampai siap.
+
+### Staf
+
+1. Staf masuk di `/masuk`.
+2. Layar `/dapur` menampilkan pesanan baru, yang sedang diproses, dan yang siap, serta mencetak tiket sekali per pesanan.
+3. Staf mengubah status pesanan dari Baru ke Diproses, lalu ke Siap.
+4. Staf mengelola menu di `/admin/menu` dan meja beserta QR-nya di `/admin/meja`.
+
+## Variabel Lingkungan
+
+Salin `.env.example` menjadi `.env`. Variabel utama yang perlu disesuaikan:
+
+```env
+APP_NAME="QR Order Meja"
+APP_ENV=local
+APP_KEY=<kunci-aplikasi>
+APP_DEBUG=true
+APP_URL=http://localhost:8000
+
+ADMIN_EMAIL=<email-staf>
+ADMIN_PASSWORD=<kata-sandi-staf>
+
+SUMOPOD_API_KEY=<kunci-api-sumopod>
+SUMOPOD_BASE_URL=https://api-pay-sandbox.sumopod.com
+SUMOPOD_WEBHOOK_SECRET=<secret-webhook-sumopod>
+QRIS_EXPIRY_MINUTES=15
+
+DB_CONNECTION=sqlite
+DATABASE_URL=sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal&synchronous=normal
+
+SESSION_DRIVER=database
+SESSION_LIFETIME=120
+SESSION_ENCRYPT=false
+SESSION_CONNECTION=
+SESSION_TABLE=sesi
+SESSION_HTTP_ONLY=true
+SESSION_SAME_SITE=lax
+```
+
+Variabel lain dari `.env.example`:
+
+| Kelompok | Variabel |
+| --- | --- |
+| Log | `LOG_CHANNEL`, `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_TRACES_HEADERS` |
+| Redis | `REDIS_URL`, `REDIS_DB`, `REDIS_CACHE_DB` |
+| Cache | `CACHE_STORE`, `DB_CACHE_CONNECTION`, `DB_CACHE_TABLE`, `DB_CACHE_LOCK_CONNECTION`, `DB_CACHE_LOCK_TABLE` |
+| Queue | `QUEUE_CONNECTION`, `DB_QUEUE_CONNECTION`, `DB_QUEUE_TABLE`, `DB_QUEUE`, `DB_QUEUE_FAILED_CONNECTION`, `DB_QUEUE_FAILED_TABLE`, `REDIS_QUEUE_CONNECTION`, `REDIS_QUEUE` |
+| Keamanan | `BCRYPT_ROUNDS` |
+| Broadcasting | `BROADCAST_CONNECTION`, `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME`, `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` |
+| Penyimpanan | `FILESYSTEM_DISK` |
+| Email | `MAIL_MAILER`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `RESEND_API_KEY` |
+| SMS | `SMS_SENDER`, `SMS_FROM`, `TELNYX_KEY`, `TELNYX_MESSAGING_PROFILE_ID` |
+| Slack | `SLACK_BOT_TOKEN`, `SLACK_SIGNING_SECRET` |
+| AWS dan SQS | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET`, `AWS_USE_PATH_STYLE_ENDPOINT`, `SQS_PREFIX`, `SQS_QUEUE`, `SQS_SUFFIX` |
+| Inertia | `INERTIA_SSR` |
+
+Jangan menyimpan kunci SumoPod, kata sandi, atau secret lain di repositori. Isi hanya di `.env` server atau environment proses.
+
+## Catatan Deploy
+
+- Build production dengan `cargo build --release` dan `npm run build`. Binary hasil build ada di `target/release/qr-order-meja`.
+- Letakkan binary bersama direktori `public/`, `resources/views/`, dan `storage/` di server. Jalankan binary dari direktori aplikasi, atau set `APP_BASE_PATH` ke direktori tersebut.
+- Gunakan server yang selalu hidup dan punya disk persisten. SQLite dan data aplikasi berada di `storage/app/database.sqlite`; hosting yang menghapus disk saat deploy atau mematikan proses saat idle tidak cocok.
+- Jalankan satu instance server untuk satu file SQLite, atau pastikan hanya satu proses yang menjadi penulis database. Cadangkan file database secara berkala ke penyimpanan terpisah.
+- Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY` yang berbeda dari lokal, dan `APP_URL` ke alamat HTTPS publik.
+- Isi `SUMOPOD_API_KEY`, `SUMOPOD_BASE_URL`, `SUMOPOD_WEBHOOK_SECRET`, dan `QRIS_EXPIRY_MINUTES` dengan nilai production. Daftarkan URL webhook ke `https://domain-anda/api/sumopod/notifikasi` di dashboard SumoPod.
+- Jalankan migrasi dari binary sebelum versi baru melayani permintaan: `./qr-order-meja migrate --force`. Pada instalasi pertama, jalankan juga `./qr-order-meja db:seed --force` untuk membuat akun staf dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD`.
+- Jalankan server di balik reverse proxy HTTPS dan process manager, lalu arahkan health check ke `/up`.
+- Pasang Chrome dengan `--kiosk-printing` di perangkat dapur agar tiket 80mm tercetak otomatis saat membuka `/dapur`.
