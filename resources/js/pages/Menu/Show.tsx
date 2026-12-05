@@ -164,13 +164,13 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
 
     return (
         <div className="mx-auto min-h-screen max-w-[480px] bg-gray-100 pb-12">
-            <div className="relative flex h-48 flex-col justify-between bg-slate-900 p-5 text-white">
+            <div className="relative flex h-48 flex-col justify-between bg-primary-900 p-5 text-white">
                 <div className="flex justify-end">
                     <button
                         type="button"
                         onClick={toggleSearch}
                         aria-label={searchOpen ? 'Tutup pencarian' : 'Cari menu'}
-                        className="flex size-9 items-center justify-center rounded-full bg-white text-gray-800 shadow transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                        className="flex size-9 items-center justify-center rounded-full bg-white text-primary-900 shadow transition-colors hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     >
                         {searchOpen ? <X className="size-4" aria-hidden /> : <Search className="size-4" aria-hidden />}
                     </button>
@@ -182,7 +182,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                 </div>
             </div>
 
-            <div className="relative z-10 mx-4 -mt-6 rounded-xl bg-white p-4 shadow-sm">
+            <div className="relative z-10 mx-4 -mt-6 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                         <h2 className="truncate text-lg font-bold text-gray-900">{toko.namaToko}</h2>
@@ -194,7 +194,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                     <span
                         className={cn(
                             'shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold',
-                            isOpen ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600',
+                            isOpen ? 'bg-primary-50 text-primary-700' : 'bg-gray-100 text-gray-600',
                         )}
                     >
                         {isOpen ? 'Buka' : 'Tutup'}
@@ -202,7 +202,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                 </div>
             </div>
 
-            <div className="mx-4 mt-3 overflow-hidden rounded-xl bg-white shadow-sm">
+            <div className="mx-4 mt-3 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
                 <div className="bg-amber-50 py-2.5 text-center text-sm font-semibold text-amber-900">
                     Nomor Meja: {tableName ?? '—'}
                 </div>
@@ -210,7 +210,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
 
             {searchOpen && (
                 <div className="mx-4 mt-3">
-                    <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
+                    <div className="flex items-center gap-2 rounded-xl border border-gray-100 bg-white px-3 py-2 shadow-sm">
                         <Search className="size-4 shrink-0 text-gray-400" aria-hidden />
                         <input
                             type="search"
@@ -244,7 +244,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                         className={cn(
                             'shrink-0 border-b-2 px-4 py-3 text-sm transition-colors',
                             category === value
-                                ? 'border-red-600 font-semibold text-gray-900'
+                                ? 'border-primary-600 font-semibold text-gray-900'
                                 : 'border-transparent text-gray-500 hover:text-gray-900',
                         )}
                     >
@@ -266,7 +266,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                     key={menu.id}
                                     type="button"
                                     onClick={() => openMenu(menu)}
-                                    className="overflow-hidden rounded-xl bg-white text-left shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                                    className="overflow-hidden rounded-xl border border-gray-100 bg-white text-left shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                                 >
                                     <div className="relative h-32 w-full overflow-hidden bg-gray-200">
                                         <MenuPhoto
@@ -307,7 +307,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                         <p className="mt-1 text-xs text-gray-500">Coba kata kunci lain atau pilih kategori Semua.</p>
                     </div>
                 ) : (
-                    <div className="flex flex-col divide-y divide-gray-100 bg-white px-4">
+                    <div className="flex flex-col divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-100 bg-white px-4 shadow-sm">
                         {filteredMenus.map((menu) => {
                             const required = hasRequiredModifier(menu);
                             const quantity = cart.quantityForMenu(menu.id);
@@ -324,14 +324,14 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                         type="button"
                                         disabled={!menu.tersedia}
                                         onClick={() => openMenu(menu)}
-                                        className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                                        className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                                     >
                                         <div className="flex items-center gap-2">
                                             <h3 className="truncate text-sm font-semibold text-gray-900">
                                                 {menu.nama}
                                             </h3>
                                             {quantity > 0 && (
-                                                <span className="shrink-0 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">
+                                                <span className="shrink-0 rounded-full bg-primary-50 px-1.5 py-0.5 text-[10px] font-semibold text-primary-600">
                                                     {quantity}
                                                 </span>
                                             )}
@@ -352,7 +352,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                         className={cn(
                                             'shrink-0 rounded-lg border px-4 py-1.5 text-xs font-semibold transition-colors',
                                             menu.tersedia
-                                                ? 'border-red-600 text-red-600 hover:bg-red-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500'
+                                                ? 'border-primary-600 text-primary-600 hover:bg-primary-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500'
                                                 : 'pointer-events-none border-gray-300 text-gray-400',
                                         )}
                                     >
@@ -370,7 +370,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
             {cart.itemCount > 0 && (
                 <div className="fixed inset-x-0 bottom-0 z-30">
                     <div className="mx-auto flex max-w-[480px] items-center gap-3 border-t border-gray-200 bg-white p-3 shadow-[0_-4px_16px_rgb(15_23_42_/_0.08)]">
-                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-red-50 text-red-600">
+                        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary-50 text-primary-600">
                             <ShoppingBag className="size-5" aria-hidden />
                         </span>
                         <div className="min-w-0 flex-1">
@@ -380,7 +380,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                         <button
                             type="button"
                             onClick={() => setCheckoutOpen(true)}
-                            className="min-h-11 rounded-lg bg-red-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
+                            className="min-h-11 rounded-lg bg-primary-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                         >
                             Checkout
                         </button>
