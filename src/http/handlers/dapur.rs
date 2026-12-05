@@ -26,9 +26,7 @@ struct KoneksiDapur {
 
 impl Drop for KoneksiDapur {
     fn drop(&mut self) {
-        let mut connections = KONEKSI_DAPUR
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut connections = KONEKSI_DAPUR.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
 
         if let Some(count) = connections.get_mut(&self.pengguna_id) {
             *count = count.saturating_sub(1);
@@ -41,9 +39,7 @@ impl Drop for KoneksiDapur {
 }
 
 fn daftarkan_koneksi(pengguna_id: i64) -> Option<KoneksiDapur> {
-    let mut connections = KONEKSI_DAPUR
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut connections = KONEKSI_DAPUR.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let count = connections.entry(pengguna_id).or_insert(0);
 
     if *count >= MAX_CONNECTIONS_PER_USER {
@@ -278,10 +274,7 @@ pub async fn stream(Authenticated(staf): Authenticated<Staf>) -> laravel::Result
                 match previous.get(id) {
                     None => {
                         sender
-                            .send(Event::new(
-                                "pesanan_baru",
-                                Json(json!({ "id": id, "status": status })),
-                            ))
+                            .send(Event::new("pesanan_baru", Json(json!({ "id": id, "status": status }))))
                             .await?;
                     }
                     Some(previous_status) if previous_status != status => {
@@ -299,9 +292,7 @@ pub async fn stream(Authenticated(staf): Authenticated<Staf>) -> laravel::Result
             previous = current;
 
             if last_ping.elapsed() >= PING_INTERVAL {
-                sender
-                    .send(Event::new("ping", Json(json!({ "status": "ok" }))))
-                    .await?;
+                sender.send(Event::new("ping", Json(json!({ "status": "ok" })))).await?;
                 last_ping = Instant::now();
             }
         }

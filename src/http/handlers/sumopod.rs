@@ -32,10 +32,7 @@ fn constant_time_eq(left: &str, right: &str) -> bool {
 }
 
 fn payload_object(payload: &Value) -> &Value {
-    payload
-        .get("data")
-        .filter(|value| value.is_object())
-        .unwrap_or(payload)
+    payload.get("data").filter(|value| value.is_object()).unwrap_or(payload)
 }
 
 fn value_field<'a>(payload: &'a Value, keys: &[&str]) -> Option<&'a Value> {
@@ -71,10 +68,7 @@ fn status_from_event(event: &str) -> Option<String> {
 
     if event.contains("paid") || event.contains("success") || event.contains("settled") {
         Some("paid".to_owned())
-    } else if event.contains("expire")
-        || event.contains("cancel")
-        || event.contains("fail")
-        || event.contains("gagal")
+    } else if event.contains("expire") || event.contains("cancel") || event.contains("fail") || event.contains("gagal")
     {
         Some("expired".to_owned())
     } else {
@@ -85,9 +79,7 @@ fn status_from_event(event: &str) -> Option<String> {
 fn mapped_order_status(status: &str) -> Option<&'static str> {
     match status.to_ascii_lowercase().as_str() {
         "paid" | "success" | "settled" | "lunas" => Some("dibayar"),
-        "expired" | "expire" | "cancelled" | "canceled" | "failed" | "failure" | "gagal" => {
-            Some("kedaluwarsa")
-        }
+        "expired" | "expire" | "cancelled" | "canceled" | "failed" | "failure" | "gagal" => Some("kedaluwarsa"),
         _ => None,
     }
 }
@@ -165,9 +157,8 @@ pub async fn notifikasi(request: Request) -> laravel::Result<Json<Value>> {
         return Ok(ignored("order_id"));
     };
 
-    let nominal_matches = amount == lookup.nominal
-        || lookup.amount_gross == Some(amount)
-        || lookup.net_amount == Some(amount);
+    let nominal_matches =
+        amount == lookup.nominal || lookup.amount_gross == Some(amount) || lookup.net_amount == Some(amount);
 
     if !nominal_matches {
         tracing::warn!(
@@ -194,11 +185,7 @@ pub async fn notifikasi(request: Request) -> laravel::Result<Json<Value>> {
     let pesanan_id = lookup.pesanan_id;
     let transaction_id = text_field(&payload, &["transaction_id", "trx_id", "payment_id"]);
     let now = laravel::now().timestamp().as_second();
-    let dibayar_pada = if order_status == "dibayar" {
-        Some(now)
-    } else {
-        None
-    };
+    let dibayar_pada = if order_status == "dibayar" { Some(now) } else { None };
 
     let updated = db::transaction(async |tx| {
         let affected = db::query!(

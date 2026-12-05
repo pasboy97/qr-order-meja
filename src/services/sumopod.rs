@@ -80,8 +80,7 @@ pub async fn create_payment(
     let data = payload.get("data").unwrap_or(&payload);
 
     Ok(CreatedPayment {
-        payment_id: field(data, &["payment_id", "id", "sumopod_order_id"])
-            .unwrap_or_else(|| kode.to_owned()),
+        payment_id: field(data, &["payment_id", "id", "sumopod_order_id"]).unwrap_or_else(|| kode.to_owned()),
         payment_link_url: field(data, &["payment_link_url", "payment_url", "link_url"]),
         amount_gross: int_field(data, &["amount"]),
         fee: int_field(data, &["fee"]),

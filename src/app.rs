@@ -26,10 +26,7 @@ pub fn configure() -> ApplicationBuilder {
             auth.session::<StafUsers>();
         })
         .with_routing(|routing, _| {
-            routing
-                .web(routes::web::routes)
-                .api(routes::api::routes)
-                .health("/up");
+            routing.web(routes::web::routes).api(routes::api::routes).health("/up");
         })
         .with_middleware(|middleware, _| {
             middleware.web(|web| {

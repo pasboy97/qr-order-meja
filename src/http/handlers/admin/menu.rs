@@ -94,7 +94,11 @@ pub async fn destroy(mut menu: Menu) -> laravel::Result<NoContent> {
         .await?;
 
     if pernah_dipesan {
-        update!(menu { disembunyikan: true, tersedia: false }).await?;
+        update!(menu {
+            disembunyikan: true,
+            tersedia: false
+        })
+        .await?;
     } else {
         menu.delete().await?;
     }

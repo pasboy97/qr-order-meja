@@ -114,9 +114,7 @@ async fn menu_crud_and_ordered_menus_are_hidden(app: Application) -> laravel::Re
 }
 
 #[laravel::test]
-async fn meja_crud_generates_qr_and_only_unused_tables_can_be_deleted(
-    app: Application,
-) -> laravel::Result<()> {
+async fn meja_crud_generates_qr_and_only_unused_tables_can_be_deleted(app: Application) -> laravel::Result<()> {
     let login = login_as_staf(&app).await?;
 
     let created = app
@@ -136,7 +134,11 @@ async fn meja_crud_generates_qr_and_only_unused_tables_can_be_deleted(
     let qr_svg = body["qrSvg"].as_str().expect("qr svg");
 
     assert_eq!(token.len(), 8);
-    assert!(token.chars().all(|character| character.is_ascii_lowercase() || character.is_ascii_digit()));
+    assert!(
+        token
+            .chars()
+            .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit())
+    );
     assert!(qr_svg.contains("<svg"));
 
     let stored = Meja::find(meja_id).await?.expect("meja tersimpan");

@@ -147,11 +147,9 @@ async fn expire_pending_orders() -> laravel::Result<()> {
 async fn mark_payment_failed(pesanan_id: i64) -> laravel::Result<()> {
     let status = "gagal";
 
-    db::query!(
-        "UPDATE pembayaran SET status_sumopod = {status} WHERE pesanan_id = {pesanan_id}"
-    )
-    .update()
-    .await?;
+    db::query!("UPDATE pembayaran SET status_sumopod = {status} WHERE pesanan_id = {pesanan_id}")
+        .update()
+        .await?;
 
     Ok(())
 }
@@ -282,9 +280,7 @@ pub async fn stream(Params(kode): Params<String>) -> laravel::Result<EventStream
             }
 
             if last_ping.elapsed() >= PING_INTERVAL {
-                sender
-                    .send(Event::new("ping", Json(json!({ "status": "ok" }))))
-                    .await?;
+                sender.send(Event::new("ping", Json(json!({ "status": "ok" })))).await?;
                 last_ping = Instant::now();
             }
         }
@@ -301,9 +297,7 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
     }
 
     if input.items.len() > MAX_ITEMS {
-        return Err(invalid_order(format!(
-            "Satu pesanan maksimal {MAX_ITEMS} baris item."
-        )));
+        return Err(invalid_order(format!("Satu pesanan maksimal {MAX_ITEMS} baris item.")));
     }
 
     let mut seen = HashSet::with_capacity(input.items.len());
@@ -322,9 +316,7 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
         }
 
         if !seen.insert(item.menu_id) {
-            return Err(invalid_order(
-                "Setiap menu hanya boleh muncul satu kali di keranjang.",
-            ));
+            return Err(invalid_order("Setiap menu hanya boleh muncul satu kali di keranjang."));
         }
     }
 
@@ -334,10 +326,7 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
     let token = input.token_meja.as_str();
     let config = laravel::config();
     let sumopod = config.section::<SumoPod>();
-    let api_key = sumopod
-        .api_key
-        .clone()
-        .filter(|key| !key.trim().is_empty());
+    let api_key = sumopod.api_key.clone().filter(|key| !key.trim().is_empty());
     let base_url = sumopod.base_url.clone();
     let expiry_seconds = sumopod.qris_expiry_minutes.max(1) * 60;
     let app_url = config.app.url.trim_end_matches('/').to_owned();
@@ -452,20 +441,8 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
 
     let success_url = format!("{app_url}/pesanan/{kode}");
     let payment_result = match api_key.as_deref() {
-        Some(api_key) => {
-            sumopod::create_payment(
-                &base_url,
-                api_key,
-                &kode,
-                total,
-                &success_url,
-                &success_url,
-            )
-            .await
-        }
-        None => Err(laravel::Error::msg(
-            "SUMOPOD_API_KEY belum diisi di environment.",
-        )),
+        Some(api_key) => sumopod::create_payment(&base_url, api_key, &kode, total, &success_url, &success_url).await,
+        None => Err(laravel::Error::msg("SUMOPOD_API_KEY belum diisi di environment.")),
     };
 
     match payment_result {

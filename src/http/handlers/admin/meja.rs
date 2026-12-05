@@ -56,10 +56,7 @@ async fn meja_list() -> laravel::Result<Vec<Meja>> {
 async fn unique_token() -> laravel::Result<String> {
     loop {
         let token = laravel::str::random(8).to_ascii_lowercase();
-        let dipakai = Meja::query()
-            .filter(Meja::token.eq(token.as_str()))
-            .exists()
-            .await?;
+        let dipakai = Meja::query().filter(Meja::token.eq(token.as_str())).exists().await?;
 
         if !dipakai {
             return Ok(token);
@@ -123,10 +120,7 @@ pub async fn update(meja: Meja, Valid(input): Valid<UpdateMeja>) -> laravel::Res
 }
 
 pub async fn destroy(meja: Meja) -> laravel::Result<Response> {
-    let pernah_dipakai = db::table("pesanan")
-        .filter(col("meja_id").eq(meja.id))
-        .exists()
-        .await?;
+    let pernah_dipakai = db::table("pesanan").filter(col("meja_id").eq(meja.id)).exists().await?;
 
     if pernah_dipakai {
         return Ok(Json(json!({
