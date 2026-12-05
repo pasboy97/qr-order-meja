@@ -1,8 +1,9 @@
-import { Clock3, ImageOff, Search, ShoppingBag, X } from 'lucide-react';
+import { Clock3, Search, ShoppingBag, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 import { CheckoutSheet } from '../../components/menu/CheckoutSheet';
 import { MenuCustomizer } from '../../components/menu/MenuCustomizer';
+import { MenuPhoto } from '../../components/menu/MenuPhoto';
 import type { MenuForOrder, MenuSelection } from '../../components/menu/MenuCustomizer';
 import { cn } from '../../components/ui/cn';
 import { useCart } from '../../contexts/CartContext';
@@ -174,16 +175,17 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                         {searchOpen ? <X className="size-4" aria-hidden /> : <Search className="size-4" aria-hidden />}
                     </button>
                 </div>
-                <div>
+                <div className="max-w-[22rem]">
                     <p className="text-xs font-medium tracking-wide text-white/60 uppercase">Menu digital</p>
-                    <p className="text-lg font-semibold">Pilih menu favoritmu</p>
+                    <h1 className="mt-1 text-2xl leading-tight font-bold">{toko.namaToko}</h1>
+                    <p className="mt-1 text-sm text-white/70">Pilih menu favoritmu, pesan langsung dari meja.</p>
                 </div>
             </div>
 
             <div className="relative z-10 mx-4 -mt-6 rounded-xl bg-white p-4 shadow-sm">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                        <h1 className="truncate text-lg font-bold text-gray-900">{toko.namaToko}</h1>
+                        <h2 className="truncate text-lg font-bold text-gray-900">{toko.namaToko}</h2>
                         <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
                             <Clock3 className="size-3.5" aria-hidden />
                             Buka {toko.jamBuka}
@@ -259,8 +261,6 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         {bestSellers.map((menu) => {
-                            const foto = menu.fotoUrl ?? menu.gambarUrl;
-
                             return (
                                 <button
                                     key={menu.id}
@@ -269,18 +269,11 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                     className="overflow-hidden rounded-xl bg-white text-left shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
                                 >
                                     <div className="relative h-32 w-full overflow-hidden bg-gray-200">
-                                        {foto ? (
-                                            <img
-                                                src={foto}
-                                                alt={menu.nama}
-                                                loading="lazy"
-                                                className="h-32 w-full object-cover"
-                                            />
-                                        ) : (
-                                            <div className="flex h-32 w-full items-center justify-center text-gray-400">
-                                                <ImageOff className="size-7" aria-hidden />
-                                            </div>
-                                        )}
+                                        <MenuPhoto
+                                            src={menu.fotoUrl ?? menu.gambarUrl}
+                                            alt={menu.nama}
+                                            className="h-32 w-full"
+                                        />
                                         {menu.terjual > 0 && (
                                             <span className="absolute top-2 right-2 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-gray-700 shadow">
                                                 {menu.terjual}x terjual

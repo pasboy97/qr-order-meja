@@ -1,4 +1,4 @@
-import { Check, ImageOff, Minus, Plus, X } from 'lucide-react';
+import { Check, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -7,6 +7,7 @@ import { cn } from '../ui/cn';
 import { formatRupiah } from '../../lib/format';
 import type { CartModifier } from '../../contexts/CartContext';
 import { CART_MAX_QUANTITY } from '../../contexts/CartContext';
+import { MenuPhoto } from './MenuPhoto';
 
 export interface MenuModifierOption {
     id: number;
@@ -116,7 +117,6 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
 
     const unitPrice = menu.harga + chosenModifiers.reduce((sum, modifier) => sum + modifier.hargaTambahan, 0);
     const total = unitPrice * quantity;
-    const foto = menu.fotoUrl ?? menu.gambarUrl;
 
     function toggleOption(group: MenuModifierGroup, option: MenuModifierOption) {
         setError(null);
@@ -172,7 +172,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="menu-detail-title"
-                className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-t-card border border-line bg-surface shadow-card sm:rounded-card"
+                className="flex max-h-[92vh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-card border border-line bg-surface shadow-card sm:rounded-card"
             >
                 <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                     <div>
@@ -193,15 +193,14 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                 </div>
 
                 <div className="flex-1 overflow-y-auto">
-                    <div className="relative aspect-[16/10] bg-canvas">
-                        {foto ? (
-                            <img src={foto} alt={menu.nama} className="size-full object-cover" />
-                        ) : (
-                            <div className="flex size-full flex-col items-center justify-center gap-2 text-muted">
-                                <ImageOff className="size-10" aria-hidden />
-                                <p className="text-sm">Foto belum tersedia</p>
-                            </div>
-                        )}
+                    <div className="relative aspect-[16/10] bg-gray-200">
+                        <MenuPhoto
+                            src={menu.fotoUrl ?? menu.gambarUrl}
+                            alt={menu.nama}
+                            className="size-full"
+                            iconClassName="size-10"
+                            loading="eager"
+                        />
                     </div>
 
                     <div className="space-y-5 p-4">

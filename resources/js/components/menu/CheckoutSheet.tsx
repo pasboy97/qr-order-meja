@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { ImageOff, Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Minus, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -10,6 +10,7 @@ import { formatRupiah } from '../../lib/format';
 import { hitungBiaya } from '../../lib/pricing';
 import type { StoreSettings } from '../../lib/pricing';
 import { useCart } from '../../contexts/CartContext';
+import { MenuPhoto } from './MenuPhoto';
 import type { CartLine } from '../../contexts/CartContext';
 import type { MenuForOrder } from './MenuCustomizer';
 
@@ -159,7 +160,7 @@ export function CheckoutSheet({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="checkout-title"
-                className="flex max-h-[94vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-card border border-line bg-surface shadow-card sm:rounded-card"
+                className="flex max-h-[94vh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-card border border-line bg-surface shadow-card sm:rounded-card"
             >
                 <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                     <div>
@@ -193,17 +194,12 @@ export function CheckoutSheet({
                                         className="flex gap-3 rounded-card border border-line bg-surface p-3"
                                     >
                                         <div className="size-16 shrink-0 overflow-hidden rounded-button bg-canvas">
-                                            {menu.fotoUrl || menu.gambarUrl ? (
-                                                <img
-                                                    src={menu.fotoUrl ?? menu.gambarUrl ?? ''}
-                                                    alt={menu.nama}
-                                                    className="size-full object-cover"
-                                                />
-                                            ) : (
-                                                <div className="grid size-full place-items-center text-muted">
-                                                    <ImageOff className="size-5" aria-hidden />
-                                                </div>
-                                            )}
+                                            <MenuPhoto
+                                                src={menu.fotoUrl ?? menu.gambarUrl}
+                                                alt={menu.nama}
+                                                className="size-full"
+                                                iconClassName="size-5"
+                                            />
                                         </div>
 
                                         <div className="min-w-0 flex-1 space-y-1">
@@ -285,18 +281,12 @@ export function CheckoutSheet({
                                                 className="flex w-40 shrink-0 flex-col overflow-hidden rounded-card border border-line bg-surface"
                                             >
                                                 <div className="aspect-[4/3] bg-canvas">
-                                                    {menu.fotoUrl || menu.gambarUrl ? (
-                                                        <img
-                                                            src={menu.fotoUrl ?? menu.gambarUrl ?? ''}
-                                                            alt={menu.nama}
-                                                            loading="lazy"
-                                                            className="size-full object-cover"
-                                                        />
-                                                    ) : (
-                                                        <div className="grid size-full place-items-center text-muted">
-                                                            <ImageOff className="size-5" aria-hidden />
-                                                        </div>
-                                                    )}
+                                                    <MenuPhoto
+                                                        src={menu.fotoUrl ?? menu.gambarUrl}
+                                                        alt={menu.nama}
+                                                        className="size-full"
+                                                        iconClassName="size-5"
+                                                    />
                                                 </div>
                                                 <div className="flex flex-1 flex-col gap-1 p-2">
                                                     <p className="text-sm font-semibold text-ink">{menu.nama}</p>
