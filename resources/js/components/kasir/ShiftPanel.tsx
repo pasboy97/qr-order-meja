@@ -194,8 +194,12 @@ export function ShiftPanel({ shift, loading, saving, error, onStart, onCloseShif
     return (
         <>
             <section
+                id="shift-panel"
                 aria-labelledby="shift-title"
-                className="rounded-card border border-gray-200 bg-white p-4 shadow-card"
+                className={cn(
+                    'scroll-mt-24 rounded-card border p-4 shadow-card',
+                    active ? 'border-gray-200 bg-white' : 'border-amber-200 bg-amber-50/60',
+                )}
             >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
@@ -224,11 +228,11 @@ export function ShiftPanel({ shift, loading, saving, error, onStart, onCloseShif
                             {active ? (
                                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
                                     <Clock3 className="size-3.5" aria-hidden />
-                                    Mulai {formatTime(active.mulaiPada)}
+                                    Shift aktif sejak {formatTime(active.mulaiPada)}
                                 </p>
                             ) : (
-                                <p className="mt-0.5 text-xs text-slate-500">
-                                    Mulai shift dulu untuk menerima pembayaran tunai.
+                                <p className="mt-0.5 text-xs font-medium text-amber-700">
+                                    Transaksi tunai diblokir sampai shift dimulai.
                                 </p>
                             )}
                         </div>

@@ -1,4 +1,6 @@
 import {
+    AlertCircle,
+    CheckCircle2,
     Pencil,
     Plus,
     Printer,
@@ -9,6 +11,7 @@ import {
     Trash2,
     UtensilsCrossed,
     Wallet,
+    X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -460,6 +463,16 @@ export function KasirWorkspace({
         return () => window.clearInterval(timer);
     }, [activeShiftId, loadShift]);
 
+    useEffect(() => {
+        if (!notice) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => setNotice(null), 5000);
+
+        return () => window.clearTimeout(timer);
+    }, [notice]);
+
     const selectedTable = tables.find((table) => table.id === selectedTableId) ?? null;
     const activeBillForTable = bills.find((bill) => bill.tableId === selectedTableId) ?? null;
     const selectedBill = selectedBillCode ? (bills.find((bill) => bill.code === selectedBillCode) ?? null) : null;
@@ -492,9 +505,14 @@ export function KasirWorkspace({
         setCustomizer(null);
     }
 
+    function scrollToShift() {
+        document.getElementById('shift-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function requireActiveShift(): boolean {
         if (!shift?.active) {
             setError('Mulai shift dulu untuk menerima tunai.');
+            scrollToShift();
             return false;
         }
 
@@ -504,6 +522,7 @@ export function KasirWorkspace({
     async function startShift(uangAwal: number) {
         setShiftSaving(true);
         setShiftError(null);
+        setError(null);
 
         try {
             const data = await apiRequest<ShiftState>('/api/kasir/shift', {
@@ -514,7 +533,9 @@ export function KasirWorkspace({
             setShift(data);
             setNotice(`Shift dimulai. Uang awal ${formatRupiah(uangAwal)}.`);
         } catch (failure) {
-            setShiftError(apiErrorMessage(failure));
+            const message = apiErrorMessage(failure);
+            setShiftError(message);
+            setError(message);
             throw failure;
         } finally {
             setShiftSaving(false);
@@ -524,6 +545,7 @@ export function KasirWorkspace({
     async function closeShift(input: CloseShiftInput) {
         setShiftSaving(true);
         setShiftError(null);
+        setError(null);
 
         try {
             const result = await apiRequest<CloseShiftResponse>('/api/kasir/shift/tutup', {
@@ -538,7 +560,9 @@ export function KasirWorkspace({
                     : `Shift ditutup. Selisih ${formatRupiah(result.closed.selisih)}.`,
             );
         } catch (failure) {
-            setShiftError(apiErrorMessage(failure));
+            const message = apiErrorMessage(failure);
+            setShiftError(message);
+            setError(message);
             throw failure;
         } finally {
             setShiftSaving(false);
@@ -987,24 +1011,6 @@ export function KasirWorkspace({
                     </div>
                 </div>
 
-                {error && (
-                    <div
-                        role="alert"
-                        className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
-                    >
-                        {error}
-                    </div>
-                )}
-
-                {notice && (
-                    <div
-                        role="status"
-                        className="rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm font-semibold text-primary-700"
-                    >
-                        {notice}
-                    </div>
-                )}
-
                 <div className="grid gap-4 lg:grid-cols-12">
                     <section
                         id="pilih-menu"
@@ -1116,6 +1122,20 @@ export function KasirWorkspace({
                                         <QrCode className="size-4" aria-hidden />
                                         QRIS
                                     </Button>
+                                </div>
+                            )}
+
+                            {mode !== 'open_bill' && metode === 'tunai' && !shiftLoading && !shift?.active && (
+                                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                                    <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                                    <p className="flex-1">Shift belum dimulai. Tunai tidak bisa diproses.</p>
+                                    <button
+                                        type="button"
+                                        onClick={scrollToShift}
+                                        className="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                                    >
+                                        Mulai Shift
+                                    </button>
                                 </div>
                             )}
 
@@ -1512,6 +1532,51 @@ export function KasirWorkspace({
                     </div>
                 </section>
             </div>
+
+            {(error || notice) && (
+                <div className="pointer-events-none fixed inset-x-4 top-4 z-[70] mx-auto max-w-xl">
+                    <div
+                        role={error ? 'alert' : 'status'}
+                        aria-live={error ? 'assertive' : 'polite'}
+                        className={cn(
+                            'pointer-events-auto flex items-start gap-3 rounded-card border bg-white px-4 py-3 shadow-2xl',
+                            error ? 'border-error/20' : 'border-brand-200',
+                        )}
+                    >
+                        <span
+                            className={cn(
+                                'grid size-8 shrink-0 place-items-center rounded-lg',
+                                error ? 'bg-error/10 text-error-strong' : 'bg-brand-50 text-brand-700',
+                            )}
+                        >
+                            {error ? (
+                                <AlertCircle className="size-4" aria-hidden />
+                            ) : (
+                                <CheckCircle2 className="size-4" aria-hidden />
+                            )}
+                        </span>
+                        <p
+                            className={cn(
+                                'min-w-0 flex-1 text-sm font-semibold',
+                                error ? 'text-error-strong' : 'text-brand-700',
+                            )}
+                        >
+                            {error ?? notice}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setError(null);
+                                setNotice(null);
+                            }}
+                            aria-label="Tutup notifikasi"
+                            className="grid size-8 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        >
+                            <X className="size-4" aria-hidden />
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {customizer && (
                 <MenuCustomizer
