@@ -247,7 +247,7 @@ export default function StaffLayout({ children, restaurantName = 'Restoran Ku', 
                                         href={item.href}
                                         aria-current={active ? 'page' : undefined}
                                         className={cn(
-                                            'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors',
+                                            'inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors',
                                             active ? 'bg-brand-50 text-brand-700' : 'text-gray-600 hover:bg-gray-50',
                                         )}
                                     >

@@ -74,7 +74,7 @@ export function Tabs<T extends string>({ items, value, onChange, label, classNam
                             onClick={() => onChange(item.value)}
                             onKeyDown={(event) => handleKeyDown(event, index)}
                             className={cn(
-                                'inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
+                                'inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
                                 selected
                                     ? 'bg-white text-brand-700 shadow-sm'
                                     : 'text-gray-600 hover:bg-white/60 hover:text-gray-900',

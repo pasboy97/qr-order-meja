@@ -180,7 +180,7 @@ function ToggleAktif({
             aria-label={label}
             disabled={disabled}
             onClick={() => onChange(!checked)}
-            className="inline-flex min-h-9 items-center gap-2 rounded-button text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-10 items-center gap-2 rounded-button text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
             <span
                 aria-hidden

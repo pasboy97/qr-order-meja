@@ -20,8 +20,8 @@ export default function CustomerLayout({
 }: CustomerLayoutProps) {
     return (
         <CartProvider key={tableToken ?? 'tanpa-meja'} tableToken={tableToken}>
-            <div className="min-h-screen bg-gray-100">
-                <div className="mx-auto min-h-screen max-w-[480px] bg-gray-50 shadow-2xl">
+            <div className="min-h-screen bg-gray-50 md:bg-gray-100">
+                <div className="mx-auto min-h-screen w-full max-w-[480px] bg-gray-50 md:shadow-2xl">
                     <CustomerHeader restaurantName={restaurantName} jamBuka={jamBuka} tableName={tableName} />
                     <main className="w-full px-4 py-4">{children}</main>
                 </div>

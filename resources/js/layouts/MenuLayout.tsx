@@ -15,8 +15,8 @@ interface MenuLayoutProps {
 export default function MenuLayout({ tableToken, toko, restaurantName, tableName, children }: MenuLayoutProps) {
     return (
         <CartProvider key={tableToken ?? 'tanpa-meja'} tableToken={tableToken}>
-            <div className="min-h-screen bg-gray-100">
-                <div className="mx-auto min-h-screen max-w-[480px] bg-gray-50 shadow-2xl">
+            <div className="min-h-screen bg-gray-50 md:bg-gray-100">
+                <div className="mx-auto min-h-screen w-full max-w-[480px] bg-gray-50 md:shadow-2xl">
                     <CustomerHeader
                         restaurantName={restaurantName ?? toko?.namaToko ?? 'Restoran Ku'}
                         jamBuka={toko?.jamBuka ?? '10.00 - 22.00'}

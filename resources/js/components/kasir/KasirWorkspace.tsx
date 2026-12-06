@@ -300,7 +300,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         type="button"
                                         onClick={() => onQuantity(line.key, line.quantity - 1)}
                                         aria-label={`Kurangi ${item?.nama ?? 'menu'}`}
-                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                                        className="grid size-10 place-items-center lg:size-6 rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                                     >
                                         -
                                     </button>
@@ -312,7 +312,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         onClick={() => onQuantity(line.key, line.quantity + 1)}
                                         disabled={line.quantity >= 20}
                                         aria-label={`Tambah ${item?.nama ?? 'menu'}`}
-                                        className="grid size-6 place-items-center rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-40"
+                                        className="grid size-10 place-items-center lg:size-6 rounded border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                         +
                                     </button>
@@ -320,7 +320,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         type="button"
                                         onClick={() => onEdit(line)}
                                         aria-label={`Ubah ${item?.nama ?? 'menu'}`}
-                                        className="grid size-6 place-items-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                                        className="grid size-10 place-items-center lg:size-6 rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                                     >
                                         <Pencil className="size-3" aria-hidden />
                                     </button>
@@ -328,7 +328,7 @@ function OrderSummary({ draft, menu, biaya, onQuantity, onEdit, onRemove, onClea
                                         type="button"
                                         onClick={() => onRemove(line.key)}
                                         aria-label={`Hapus ${item?.nama ?? 'menu'}`}
-                                        className="grid size-6 place-items-center rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
+                                        className="grid size-10 place-items-center lg:size-6 rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
                                     >
                                         <Trash2 className="size-3" aria-hidden />
                                     </button>
@@ -1369,7 +1369,7 @@ export function KasirWorkspace({
                                     type="button"
                                     onClick={() => setStatusFilter(option.value)}
                                     className={cn(
-                                        'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                                        'min-h-10 rounded-full px-3 py-1 text-xs font-bold transition-colors lg:min-h-0',
                                         statusFilter === option.value
                                             ? 'bg-slate-800 text-white'
                                             : 'bg-gray-100 text-gray-600 hover:bg-gray-200',

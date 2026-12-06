@@ -70,7 +70,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                         type="button"
                         onClick={() => setCategory(value)}
                         className={cn(
-                            'rounded-full px-3 py-1 text-[11px] font-bold transition-colors',
+                            'min-h-10 rounded-full px-3 py-1 text-[11px] font-bold transition-colors lg:min-h-0',
                             category === value
                                 ? 'bg-brand-600 text-white shadow-sm'
                                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200',
@@ -111,7 +111,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                                 type="button"
                                 disabled={!item.tersedia}
                                 onClick={() => onPick(item)}
-                                className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="min-h-10 rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
                                 title="Pilih modifier dan catatan"
                             >
                                 Opsi
@@ -120,7 +120,7 @@ export function OrderPicker({ menu, onPick, onQuickAdd }: OrderPickerProps) {
                                 type="button"
                                 disabled={!item.tersedia}
                                 onClick={() => (hasRequiredModifier(item) ? onPick(item) : onQuickAdd(item))}
-                                className="grid size-7 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:bg-brand-300"
+                                className="grid size-10 place-items-center rounded-lg bg-brand-600 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:bg-brand-300 lg:size-7"
                                 title={
                                     hasRequiredModifier(item) ? 'Pilih modifier wajib terlebih dahulu' : 'Tambah cepat'
                                 }

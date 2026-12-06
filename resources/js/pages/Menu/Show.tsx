@@ -306,7 +306,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                                 item.modifierGroups.length > 0 ? openMenu(item) : cart.addLine(item.id)
                                             }
                                             aria-label={`Tambah ${item.nama} ke keranjang`}
-                                            className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600 text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-brand-300"
+                                            className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-600 text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-brand-300"
                                         >
                                             <Plus className="size-4" aria-hidden />
                                         </button>
@@ -369,7 +369,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                                     type="button"
                                                     onClick={() => cart.setQuantity(line.key, line.quantity - 1)}
                                                     aria-label={`Kurangi jumlah ${menu.nama}`}
-                                                    className="grid size-8 place-items-center rounded-l-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
+                                                    className="grid size-10 place-items-center rounded-l-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
                                                 >
                                                     <Minus className="size-3.5" aria-hidden />
                                                 </button>
@@ -381,7 +381,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                                     disabled={line.quantity >= CART_MAX_QUANTITY}
                                                     onClick={() => cart.setQuantity(line.key, line.quantity + 1)}
                                                     aria-label={`Tambah jumlah ${menu.nama}`}
-                                                    className="grid size-8 place-items-center rounded-r-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-gray-300"
+                                                    className="grid size-10 place-items-center rounded-r-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-gray-300"
                                                 >
                                                     <Plus className="size-3.5" aria-hidden />
                                                 </button>
@@ -391,7 +391,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                                 <button
                                                     type="button"
                                                     onClick={() => editLine(line, menu)}
-                                                    className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                                    className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                                                 >
                                                     <Pencil className="size-3" aria-hidden />
                                                     Ubah
@@ -400,7 +400,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                                     type="button"
                                                     onClick={() => cart.removeLine(line.key)}
                                                     aria-label={`Hapus ${menu.nama}`}
-                                                    className="grid size-8 place-items-center rounded-lg text-gray-400 hover:bg-error/10 hover:text-error-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
+                                                    className="grid size-10 place-items-center rounded-lg text-gray-400 hover:bg-error/10 hover:text-error-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
                                                 >
                                                     <Trash2 className="size-3.5" aria-hidden />
                                                 </button>
@@ -466,7 +466,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
 
             {cart.itemCount > 0 && (
                 <div className="fixed inset-x-0 bottom-0 z-30">
-                    <div className="mx-auto max-w-[480px] p-3">
+                    <div className="mx-auto w-full max-w-[480px] p-3">
                         <div className="flex items-center gap-3 rounded-card border border-gray-200 bg-white p-3 shadow-2xl">
                             <span className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
                                 <ShoppingBag className="size-5" aria-hidden />
