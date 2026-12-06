@@ -1,4 +1,14 @@
-import { AlertTriangle, Bell, CheckCircle2, Clock, CookingPot, Mail, Phone, type LucideIcon } from 'lucide-react';
+import {
+    AlertTriangle,
+    Bell,
+    CheckCircle2,
+    Clock,
+    CookingPot,
+    Mail,
+    Phone,
+    Wallet,
+    type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { PageHeader } from '../../components/PageHeader';
@@ -221,6 +231,9 @@ export default function Show({
 }: Props) {
     const [status, setStatus] = useState<OrderStatus>(initialStatus);
     const [now, setNow] = useState(() => Date.now());
+    const [cashAtCashier] = useState(
+        () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('metode') === 'tunai',
+    );
     const remaining = Math.max(0, Math.ceil((expiresAt * 1000 - now) / 1000));
     const displayStatus: OrderStatus = status === 'menunggu_pembayaran' && remaining === 0 ? 'kedaluwarsa' : status;
 
@@ -276,63 +289,72 @@ export default function Show({
 
                 <CardContent>
                     {displayStatus === 'menunggu_pembayaran' ? (
-                        <div className="grid gap-6 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center">
-                            {qrSvg ? (
-                                <div className="mx-auto aspect-square w-full max-w-56 rounded-card border border-line bg-surface p-4">
-                                    <QrImage
-                                        svg={qrSvg}
-                                        label={`QR pembayaran ${orderCode}`}
-                                        className="size-full object-contain"
-                                    />
-                                </div>
-                            ) : (
-                                <div className="mx-auto flex aspect-square w-full max-w-56 flex-col items-center justify-center gap-2 rounded-card border border-dashed border-error/30 bg-error/10 p-6 text-center">
-                                    <AlertTriangle className="size-8 text-error" aria-hidden />
-                                    <p className="text-sm font-semibold text-error-strong">QRIS belum tersedia</p>
-                                    <p className="text-xs text-error-strong">
-                                        QRIS belum bisa dibuat. Coba lagi dengan membuat pesanan baru.
-                                    </p>
-                                </div>
-                            )}
-
-                            <div className="space-y-4">
-                                <div>
-                                    <p className="text-sm text-muted">Nominal pembayaran</p>
-                                    <p className="text-2xl font-bold text-ink">{formatRupiah(paymentAmount)}</p>
-                                </div>
-
-                                <div className="inline-flex items-center gap-2 rounded-button bg-primary-50 px-3 py-2 text-primary-800">
-                                    <Clock className="size-4" aria-hidden />
-                                    <span className="text-sm font-semibold">
-                                        Sisa waktu {formatCountdown(remaining)}
-                                    </span>
-                                </div>
-
+                        cashAtCashier ? (
+                            <Notice
+                                icon={Wallet}
+                                tone="primary"
+                                title="Bayar tunai di kasir"
+                                message="Pesanan sudah diterima. Silakan bayar tunai di kasir. Pesanan diteruskan ke dapur setelah pembayaran dikonfirmasi."
+                            />
+                        ) : (
+                            <div className="grid gap-6 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-center">
                                 {qrSvg ? (
-                                    <p className="text-sm text-muted">
-                                        Scan QR ini dengan aplikasi bank atau dompet digital. Berlaku sampai{' '}
-                                        {formatClock(expiresAt)}.
-                                    </p>
+                                    <div className="mx-auto aspect-square w-full max-w-56 rounded-card border border-line bg-surface p-4">
+                                        <QrImage
+                                            svg={qrSvg}
+                                            label={`QR pembayaran ${orderCode}`}
+                                            className="size-full object-contain"
+                                        />
+                                    </div>
                                 ) : (
-                                    <p className="text-sm text-muted">
-                                        {paymentStatus === 'gagal'
-                                            ? 'QRIS belum bisa dibuat. Coba lagi dengan membuat pesanan baru.'
-                                            : 'QR pembayaran belum tersedia. Muat ulang halaman atau coba lagi.'}
-                                    </p>
+                                    <div className="mx-auto flex aspect-square w-full max-w-56 flex-col items-center justify-center gap-2 rounded-card border border-dashed border-error/30 bg-error/10 p-6 text-center">
+                                        <AlertTriangle className="size-8 text-error" aria-hidden />
+                                        <p className="text-sm font-semibold text-error-strong">QRIS belum tersedia</p>
+                                        <p className="text-xs text-error-strong">
+                                            QRIS belum bisa dibuat. Coba lagi dengan membuat pesanan baru.
+                                        </p>
+                                    </div>
                                 )}
 
-                                {paymentLinkUrl && (
-                                    <a
-                                        href={paymentLinkUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex min-h-11 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
-                                    >
-                                        Bayar sekarang
-                                    </a>
-                                )}
+                                <div className="space-y-4">
+                                    <div>
+                                        <p className="text-sm text-muted">Nominal pembayaran</p>
+                                        <p className="text-2xl font-bold text-ink">{formatRupiah(paymentAmount)}</p>
+                                    </div>
+
+                                    <div className="inline-flex items-center gap-2 rounded-button bg-primary-50 px-3 py-2 text-primary-800">
+                                        <Clock className="size-4" aria-hidden />
+                                        <span className="text-sm font-semibold">
+                                            Sisa waktu {formatCountdown(remaining)}
+                                        </span>
+                                    </div>
+
+                                    {qrSvg ? (
+                                        <p className="text-sm text-muted">
+                                            Scan QR ini dengan aplikasi bank atau dompet digital. Berlaku sampai{' '}
+                                            {formatClock(expiresAt)}.
+                                        </p>
+                                    ) : (
+                                        <p className="text-sm text-muted">
+                                            {paymentStatus === 'gagal'
+                                                ? 'QRIS belum bisa dibuat. Coba lagi dengan membuat pesanan baru.'
+                                                : 'QR pembayaran belum tersedia. Muat ulang halaman atau coba lagi.'}
+                                        </p>
+                                    )}
+
+                                    {paymentLinkUrl && (
+                                        <a
+                                            href={paymentLinkUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex min-h-11 items-center justify-center rounded-button bg-primary-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
+                                        >
+                                            Bayar sekarang
+                                        </a>
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                        )
                     ) : (
                         <StatusSummary status={displayStatus} tableName={tableName} tipe={tipe} />
                     )}

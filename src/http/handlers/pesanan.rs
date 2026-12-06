@@ -27,6 +27,10 @@ struct NewOrder {
     token_meja: String,
     items: Vec<crate::actions::order_items::OrderLine>,
     #[serde(default)]
+    nama_pelanggan: Option<String>,
+    #[serde(default)]
+    metode: Option<String>,
+    #[serde(default)]
     pelanggan_hp: Option<String>,
     #[serde(default)]
     pelanggan_email: Option<String>,
@@ -314,8 +318,22 @@ fn validasi_kontak(hp: Option<&str>, email: Option<&str>) -> laravel::Result<()>
 
 pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
     let input: NewOrder = request.parse()?;
+    let nama_pelanggan = normalisasi_kontak(input.nama_pelanggan.as_deref());
     let pelanggan_hp = normalisasi_kontak(input.pelanggan_hp.as_deref());
     let pelanggan_email = normalisasi_kontak(input.pelanggan_email.as_deref());
+
+    if nama_pelanggan.as_deref().is_some_and(|nama| nama.chars().count() > 100) {
+        return Err(invalid_order("Nama pelanggan maksimal 100 karakter."));
+    }
+
+    let metode = input.metode.as_deref().unwrap_or("qris").trim().to_ascii_lowercase();
+
+    if !matches!(metode.as_str(), "qris" | "tunai") {
+        return Err(invalid_order("Metode pembayaran harus tunai atau qris."));
+    }
+
+    let cash = metode == "tunai";
+
     validasi_kontak(pelanggan_hp.as_deref(), pelanggan_email.as_deref())?;
     let pengaturan = Pengaturan::current().await?;
 
@@ -347,7 +365,7 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
                 bill_id: None,
                 status: "menunggu_pembayaran",
                 tipe: "dine_in",
-                nama_pelanggan: None,
+                nama_pelanggan: nama_pelanggan.as_deref(),
                 dibayar_pada: None,
                 items: &input.items,
                 pengaturan: &pengaturan,
@@ -361,15 +379,17 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
 
         let total = biaya.total;
         let kode_db = kode.as_str();
-        let placeholder_id = kode_db;
+        let cash_id = format!("TUNAI-{kode}");
+        let placeholder_id = if cash { cash_id.as_str() } else { kode_db };
         let empty_qr = "";
+        let payment_status = if cash { "tunai" } else { "pending" };
 
         db::query!(
             tx,
             "INSERT INTO pembayaran
                 (pesanan_id, sumopod_order_id, transaksi_id, qr_url, payment_code, nominal, status_sumopod, kedaluwarsa_pada)
              VALUES
-                ({pesanan_id}, {placeholder_id}, NULL, {empty_qr}, NULL, {total}, 'pending', {expires_at})"
+                ({pesanan_id}, {placeholder_id}, NULL, {empty_qr}, NULL, {total}, {payment_status}, {expires_at})"
         )
         .insert()
         .await?;
@@ -377,6 +397,13 @@ pub async fn store(request: Request) -> laravel::Result<Created<Value>> {
         Ok((kode, total, pesanan_id))
     })
     .await?;
+
+    if cash {
+        return Ok(Created(json!({
+            "kode": kode,
+            "total": total,
+        })));
+    }
 
     let success_url = format!("{app_url}/pesanan/{kode}");
     let payment_result = match api_key.as_deref() {

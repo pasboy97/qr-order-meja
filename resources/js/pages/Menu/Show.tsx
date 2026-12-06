@@ -1,16 +1,15 @@
-import { router } from '@inertiajs/react';
-import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Minus, Plus, ShoppingBag } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { CheckoutSheet } from '../../components/menu/CheckoutSheet';
 import { MenuCustomizer } from '../../components/menu/MenuCustomizer';
 import type { MenuForOrder, MenuSelection } from '../../components/menu/MenuCustomizer';
 import { Button } from '../../components/ui/Button';
 import { Tabs } from '../../components/ui/Tabs';
 import type { TabItem } from '../../components/ui/Tabs';
 import { cn } from '../../components/ui/cn';
-import { CART_MAX_QUANTITY, useCart } from '../../contexts/CartContext';
+import { useCart } from '../../contexts/CartContext';
 import type { CartLine } from '../../contexts/CartContext';
-import { ApiError, apiErrorMessage, apiRequest } from '../../lib/api';
 import { formatRupiah } from '../../lib/format';
 import { hitungBiaya } from '../../lib/pricing';
 import type { StoreSettings } from '../../lib/pricing';
@@ -37,20 +36,6 @@ const photoGradients = [
     'from-yellow-200 via-orange-200 to-amber-300',
     'from-sky-100 via-cyan-200 to-blue-200',
 ];
-
-function isOrderResponse(value: unknown): value is { kode: string } {
-    return (
-        typeof value === 'object' &&
-        value !== null &&
-        'kode' in value &&
-        typeof value.kode === 'string' &&
-        value.kode.length > 0
-    );
-}
-
-function modifierText(line: CartLine): string {
-    return line.modifiers.map((modifier) => modifier.namaOpsi).join(', ');
-}
 
 function modifierPrice(line: CartLine): number {
     return line.modifiers.reduce((sum, modifier) => sum + modifier.hargaTambahan, 0);
@@ -116,8 +101,7 @@ function MenuImage({ item, className }: { item: MenuForOrder; className?: string
 
 export default function Show({ tableName, tableToken, menus, toko, error }: Props) {
     const [category, setCategory] = useState('Semua');
-    const [submitting, setSubmitting] = useState(false);
-    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [checkoutOpen, setCheckoutOpen] = useState(false);
     const [customizer, setCustomizer] = useState<CustomizerState | null>(null);
     const cart = useCart();
     const categoryTabs: ReadonlyArray<TabItem<string>> = [
@@ -168,49 +152,6 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
 
         setCustomizer(null);
     }
-
-    function scrollToCart() {
-        const cartElement = document.getElementById('keranjang');
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-        cartElement?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-    }
-
-    const submitOrder = async () => {
-        if (!tableToken || cartItems.length === 0) {
-            return;
-        }
-
-        setSubmitting(true);
-        setSubmitError(null);
-
-        try {
-            const payload = await apiRequest<unknown>('/api/pesanan', {
-                method: 'POST',
-                body: JSON.stringify({
-                    tokenMeja: tableToken,
-                    items: cartItems.map(({ line }) => ({
-                        menuId: line.menuId,
-                        jumlah: line.quantity,
-                        opsiModifierIds: line.modifiers.map((modifier) => modifier.opsiId),
-                        catatan: line.catatan || null,
-                    })),
-                }),
-            });
-
-            if (!isOrderResponse(payload)) {
-                throw new ApiError('Pesanan dibuat, tetapi kode pesanan tidak diterima. Muat ulang halaman ini.');
-            }
-
-            cart.clearCart();
-            router.visit(`/pesanan/${encodeURIComponent(payload.kode)}`);
-        } catch (submitFailure) {
-            console.error('Gagal mengirim pesanan.', submitFailure);
-            setSubmitError(apiErrorMessage(submitFailure));
-        } finally {
-            setSubmitting(false);
-        }
-    };
 
     if (error) {
         return (
@@ -275,215 +216,117 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                     </div>
                 ) : (
                     <div className="grid grid-cols-2 gap-3">
-                        {visibleMenus.map((item) => (
-                            <article
-                                key={item.id}
-                                role="button"
-                                tabIndex={0}
-                                aria-label={`Lihat detail ${item.nama}`}
-                                onClick={() => openMenu(item)}
-                                onKeyDown={(event) => {
-                                    if (
-                                        event.target === event.currentTarget &&
-                                        (event.key === 'Enter' || event.key === ' ')
-                                    ) {
-                                        event.preventDefault();
-                                        openMenu(item);
-                                    }
-                                }}
-                                className="group cursor-pointer overflow-hidden rounded-card border border-gray-200 bg-white shadow-card transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-                            >
-                                <div className="relative">
-                                    <MenuImage item={item} className="aspect-square w-full" />
-                                    {!item.tersedia && (
-                                        <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-error-strong">
-                                            Habis
-                                        </span>
-                                    )}
-                                    {item.modifierGroups.some((group) => group.wajib) && (
-                                        <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-brand-700">
-                                            Wajib opsi
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="space-y-2 p-3">
-                                    <h3 className="text-sm font-extrabold leading-tight text-gray-900">{item.nama}</h3>
-                                    <p className="text-sm font-extrabold text-brand-700">{formatRupiah(item.harga)}</p>
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        size="sm"
-                                        fullWidth
-                                        disabled={!item.tersedia}
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            if (item.modifierGroups.length > 0) {
-                                                openMenu(item);
-                                            } else {
-                                                cart.addLine(item.id);
-                                            }
-                                        }}
-                                        aria-label={`Tambah ${item.nama} ke keranjang`}
-                                    >
-                                        Tambah
-                                    </Button>
-                                </div>
-                            </article>
-                        ))}
-                    </div>
-                )}
-            </section>
+                        {visibleMenus.map((item) => {
+                            const quantity = cart.quantityForMenu(item.id);
+                            const hasModifiers = item.modifierGroups.length > 0;
 
-            <section id="keranjang" aria-labelledby="keranjang-title" className="scroll-mt-4">
-                <div className="rounded-card border border-gray-200 bg-white p-4 shadow-card">
-                    <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-3">
-                        <div>
-                            <h2 id="keranjang-title" className="text-sm font-extrabold text-gray-900">
-                                Keranjang
-                            </h2>
-                            <p className="text-[11px] font-medium text-gray-500">{cart.itemCount} item dipilih</p>
-                        </div>
-                        <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700">
-                            {cartItems.length} baris
-                        </span>
-                    </div>
-
-                    <div className="pt-3">
-                        {cartItems.length === 0 ? (
-                            <p className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-                                Keranjang masih kosong. Pilih menu dulu.
-                            </p>
-                        ) : (
-                            <div className="space-y-3">
-                                {cartItems.map(({ line, menu, unitPrice }) => (
-                                    <div key={line.key} className="rounded-xl border border-gray-200 bg-gray-50 p-3">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-bold text-gray-900">{menu.nama}</p>
-                                                {line.modifiers.length > 0 && (
-                                                    <p className="text-[11px] font-semibold text-brand-700">
-                                                        {modifierText(line)}
-                                                    </p>
-                                                )}
-                                                {line.catatan && (
-                                                    <p className="text-[11px] text-warning-strong">
-                                                        Catatan: {line.catatan}
-                                                    </p>
-                                                )}
-                                                <p className="mt-0.5 text-[11px] text-gray-500">
-                                                    {formatRupiah(unitPrice)} per item
-                                                </p>
-                                            </div>
-                                            <p className="shrink-0 text-sm font-extrabold text-gray-900">
-                                                {formatRupiah(unitPrice * line.quantity)}
-                                            </p>
-                                        </div>
-
-                                        <div className="mt-2 flex items-center justify-between gap-2">
-                                            <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white">
+                            return (
+                                <article
+                                    key={item.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    aria-label={`Lihat detail ${item.nama}`}
+                                    onClick={() => openMenu(item)}
+                                    onKeyDown={(event) => {
+                                        if (
+                                            event.target === event.currentTarget &&
+                                            (event.key === 'Enter' || event.key === ' ')
+                                        ) {
+                                            event.preventDefault();
+                                            openMenu(item);
+                                        }
+                                    }}
+                                    className="group cursor-pointer overflow-hidden rounded-card border border-gray-200 bg-white shadow-card transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+                                >
+                                    <div className="relative">
+                                        <MenuImage item={item} className="aspect-square w-full" />
+                                        {!item.tersedia && (
+                                            <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-error-strong">
+                                                Habis
+                                            </span>
+                                        )}
+                                        {item.modifierGroups.some((group) => group.wajib) && (
+                                            <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-brand-700">
+                                                Wajib opsi
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="space-y-2 p-3">
+                                        <h3 className="text-sm font-extrabold leading-tight text-gray-900">
+                                            {item.nama}
+                                        </h3>
+                                        <p className="text-sm font-extrabold text-brand-700">
+                                            {formatRupiah(item.harga)}
+                                        </p>
+                                        {quantity > 0 ? (
+                                            <div className="flex w-full items-center justify-between rounded-lg border border-brand-600 bg-white p-1">
                                                 <button
                                                     type="button"
-                                                    onClick={() => cart.setQuantity(line.key, line.quantity - 1)}
-                                                    aria-label={`Kurangi jumlah ${menu.nama}`}
-                                                    className="grid size-10 place-items-center rounded-l-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        cart.reduceLast(item.id);
+                                                    }}
+                                                    aria-label={`Kurangi jumlah ${item.nama}`}
+                                                    className="grid size-9 place-items-center rounded-md text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                                                 >
-                                                    <Minus className="size-3.5" aria-hidden />
+                                                    <Minus className="size-4" aria-hidden />
                                                 </button>
-                                                <span className="min-w-7 text-center text-xs font-bold tabular-nums text-gray-900">
-                                                    {line.quantity}
+                                                <span className="min-w-8 text-center text-sm font-extrabold tabular-nums text-brand-700">
+                                                    {quantity}
                                                 </span>
                                                 <button
                                                     type="button"
-                                                    disabled={line.quantity >= CART_MAX_QUANTITY}
-                                                    onClick={() => cart.setQuantity(line.key, line.quantity + 1)}
-                                                    aria-label={`Tambah jumlah ${menu.nama}`}
-                                                    className="grid size-10 place-items-center rounded-r-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-gray-300"
+                                                    disabled={!item.tersedia}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        if (hasModifiers) {
+                                                            openMenu(item);
+                                                        } else {
+                                                            cart.addLine(item.id);
+                                                        }
+                                                    }}
+                                                    aria-label={`Tambah jumlah ${item.nama}`}
+                                                    className="grid size-9 place-items-center rounded-md text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:text-brand-300"
                                                 >
-                                                    <Plus className="size-3.5" aria-hidden />
+                                                    <Plus className="size-4" aria-hidden />
                                                 </button>
                                             </div>
-
-                                            <div className="flex items-center gap-1">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => editLine(line, menu)}
-                                                    className="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                                                >
-                                                    <Pencil className="size-3" aria-hidden />
-                                                    Ubah
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => cart.removeLine(line.key)}
-                                                    aria-label={`Hapus ${menu.nama}`}
-                                                    className="grid size-10 place-items-center rounded-lg text-gray-400 hover:bg-error/10 hover:text-error-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
-                                                >
-                                                    <Trash2 className="size-3.5" aria-hidden />
-                                                </button>
-                                            </div>
-                                        </div>
+                                        ) : (
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                fullWidth
+                                                disabled={!item.tersedia}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    if (hasModifiers) {
+                                                        openMenu(item);
+                                                    } else {
+                                                        cart.addLine(item.id);
+                                                    }
+                                                }}
+                                                aria-label={`Tambah ${item.nama} ke keranjang`}
+                                            >
+                                                Tambah
+                                            </Button>
+                                        )}
                                     </div>
-                                ))}
-
-                                <dl className="space-y-1.5 border-t border-gray-200 pt-3 text-xs">
-                                    <div className="flex justify-between gap-3">
-                                        <dt className="text-gray-500">Subtotal</dt>
-                                        <dd className="font-semibold text-gray-900">{formatRupiah(biaya.subtotal)}</dd>
-                                    </div>
-                                    <div className="flex justify-between gap-3">
-                                        <dt className="text-gray-500">
-                                            Pajak PB1 ({biaya.pajakPersen}%)
-                                            {biaya.modePajak === 'termasuk' && ' termasuk'}
-                                        </dt>
-                                        <dd className="font-semibold text-gray-900">{formatRupiah(biaya.pajak)}</dd>
-                                    </div>
-                                    <div className="flex justify-between gap-3">
-                                        <dt className="text-gray-500">
-                                            Service charge ({biaya.servicePersen}%)
-                                            {biaya.modePajak === 'termasuk' && ' termasuk'}
-                                        </dt>
-                                        <dd className="font-semibold text-gray-900">{formatRupiah(biaya.service)}</dd>
-                                    </div>
-                                    <div className="flex justify-between gap-3 border-t border-gray-200 pt-2 text-base">
-                                        <dt className="font-extrabold text-gray-900">Total</dt>
-                                        <dd className="font-extrabold text-brand-700">{formatRupiah(biaya.total)}</dd>
-                                    </div>
-                                </dl>
-
-                                {biaya.modePajak === 'termasuk' && (
-                                    <p className="text-[11px] text-gray-500">
-                                        Harga menu sudah termasuk pajak dan service charge.
-                                    </p>
-                                )}
-
-                                {submitError && (
-                                    <p
-                                        role="alert"
-                                        className="rounded-xl border border-error/20 bg-error/10 px-3 py-2 text-sm font-medium text-error-strong"
-                                    >
-                                        {submitError}
-                                    </p>
-                                )}
-
-                                <Button
-                                    type="button"
-                                    size="lg"
-                                    fullWidth
-                                    loading={submitting}
-                                    onClick={() => void submitOrder()}
-                                >
-                                    Kirim Pesanan & Bayar
-                                </Button>
-                            </div>
-                        )}
+                                </article>
+                            );
+                        })}
                     </div>
-                </div>
+                )}
             </section>
 
             {cart.itemCount > 0 && (
                 <div className="fixed inset-x-0 bottom-0 z-30">
                     <div className="mx-auto w-full max-w-[480px] p-3">
-                        <div className="flex items-center gap-3 rounded-card border border-gray-200 bg-white p-3 shadow-2xl">
+                        <button
+                            type="button"
+                            onClick={() => setCheckoutOpen(true)}
+                            className="flex w-full items-center gap-3 rounded-card border border-gray-200 bg-white p-3 text-left shadow-2xl transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+                        >
                             <span className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
                                 <ShoppingBag className="size-5" aria-hidden />
                                 <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-brand-600 text-[10px] font-extrabold text-white">
@@ -491,21 +334,26 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                 </span>
                             </span>
                             <div className="min-w-0 flex-1">
-                                <p className="text-[10px] font-semibold text-gray-500">
-                                    {cart.itemCount} item di keranjang
-                                </p>
+                                <p className="text-[10px] font-semibold text-gray-500">Total</p>
                                 <p className="text-base font-extrabold text-gray-900">{formatRupiah(biaya.total)}</p>
                             </div>
-                            <button
-                                type="button"
-                                onClick={scrollToCart}
-                                className="min-h-10 rounded-xl bg-brand-600 px-4 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-                            >
-                                Lihat Keranjang
-                            </button>
-                        </div>
+                            <span className="shrink-0 rounded-lg bg-brand-600 px-3 py-2 text-xs font-extrabold text-white">
+                                CHECK OUT ({cart.itemCount})
+                            </span>
+                        </button>
                     </div>
                 </div>
+            )}
+
+            {checkoutOpen && tableToken && (
+                <CheckoutSheet
+                    tableName={tableName ?? 'Meja'}
+                    tableToken={tableToken}
+                    menus={menus}
+                    settings={toko}
+                    onClose={() => setCheckoutOpen(false)}
+                    onEditLine={editLine}
+                />
             )}
 
             {customizer && (

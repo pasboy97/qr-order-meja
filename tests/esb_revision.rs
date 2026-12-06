@@ -194,6 +194,7 @@ async fn customer_can_order_a_simple_menu_from_the_public_page(app: Application)
         .json(json!({
             "tokenMeja": token,
             "items": [{ "menuId": menu_id, "jumlah": 1 }],
+            "namaPelanggan": "Azar",
         }))
         .await;
 
@@ -205,9 +206,58 @@ async fn customer_can_order_a_simple_menu_from_the_public_page(app: Application)
         .select_one()
         .await?
         .expect("item pesanan tersimpan");
+    let order = db::query!("SELECT nama_pelanggan FROM pesanan WHERE id = {order_id}")
+        .select_one()
+        .await?
+        .expect("pesanan tersimpan");
 
     assert_eq!(item.try_get::<i64>("harga")?, 5_000);
     assert_eq!(item.try_get::<i64>("jumlah")?, 1);
+    assert_eq!(
+        order.try_get::<Option<String>>("nama_pelanggan")?,
+        Some("Azar".to_owned())
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = create_without_sumopod)]
+async fn customer_can_choose_cash_at_cashier(app: Application) -> laravel::Result<()> {
+    let (_, token) = seed_meja("Meja Tunai").await?;
+    let menu_id = seed_menu("Air Mineral Tunai", 5_000).await?;
+
+    let created = app
+        .post("/api/pesanan")
+        .json(json!({
+            "tokenMeja": token,
+            "items": [{ "menuId": menu_id, "jumlah": 1 }],
+            "namaPelanggan": "Azar",
+            "metode": "tunai",
+        }))
+        .await;
+
+    created.assert_created().assert_json_path("total", 5_000);
+
+    let kode = created.json()["kode"].as_str().expect("kode pesanan").to_owned();
+    let order_id = pesanan_id(&kode).await?;
+    let order = db::query!("SELECT status, nama_pelanggan FROM pesanan WHERE id = {order_id}")
+        .select_one()
+        .await?
+        .expect("pesanan tersimpan");
+
+    assert_eq!(order.try_get::<String>("status")?, "menunggu_pembayaran");
+    assert_eq!(
+        order.try_get::<Option<String>>("nama_pelanggan")?,
+        Some("Azar".to_owned())
+    );
+
+    let payment = db::query!("SELECT status_sumopod, kasir_id FROM pembayaran WHERE pesanan_id = {order_id}")
+        .select_one()
+        .await?
+        .expect("pembayaran tersimpan");
+
+    assert_eq!(payment.try_get::<String>("status_sumopod")?, "tunai");
+    assert_eq!(payment.try_get::<Option<i64>>("kasir_id")?, None);
 
     Ok(())
 }
