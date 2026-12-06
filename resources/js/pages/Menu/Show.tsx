@@ -278,39 +278,55 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                         {visibleMenus.map((item) => (
                             <article
                                 key={item.id}
-                                className="overflow-hidden rounded-card border border-gray-200 bg-white shadow-card"
+                                role="button"
+                                tabIndex={0}
+                                aria-label={`Lihat detail ${item.nama}`}
+                                onClick={() => openMenu(item)}
+                                onKeyDown={(event) => {
+                                    if (
+                                        event.target === event.currentTarget &&
+                                        (event.key === 'Enter' || event.key === ' ')
+                                    ) {
+                                        event.preventDefault();
+                                        openMenu(item);
+                                    }
+                                }}
+                                className="group cursor-pointer overflow-hidden rounded-card border border-gray-200 bg-white shadow-card transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
                             >
                                 <div className="relative">
-                                    <MenuImage item={item} className="h-28 w-full" />
+                                    <MenuImage item={item} className="aspect-square w-full" />
                                     {!item.tersedia && (
                                         <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-error-strong">
                                             Habis
                                         </span>
                                     )}
-                                </div>
-                                <div className="p-3">
-                                    <h3 className="text-sm font-extrabold leading-tight text-gray-900">{item.nama}</h3>
-                                    {item.deskripsi && (
-                                        <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-gray-500">
-                                            {item.deskripsi}
-                                        </p>
+                                    {item.modifierGroups.some((group) => group.wajib) && (
+                                        <span className="absolute right-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-brand-700">
+                                            Wajib opsi
+                                        </span>
                                     )}
-                                    <div className="mt-2 flex items-center justify-between gap-2">
-                                        <p className="text-sm font-extrabold text-brand-700">
-                                            {formatRupiah(item.harga)}
-                                        </p>
-                                        <button
-                                            type="button"
-                                            disabled={!item.tersedia}
-                                            onClick={() =>
-                                                item.modifierGroups.length > 0 ? openMenu(item) : cart.addLine(item.id)
+                                </div>
+                                <div className="space-y-2 p-3">
+                                    <h3 className="text-sm font-extrabold leading-tight text-gray-900">{item.nama}</h3>
+                                    <p className="text-sm font-extrabold text-brand-700">{formatRupiah(item.harga)}</p>
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        fullWidth
+                                        disabled={!item.tersedia}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            if (item.modifierGroups.length > 0) {
+                                                openMenu(item);
+                                            } else {
+                                                cart.addLine(item.id);
                                             }
-                                            aria-label={`Tambah ${item.nama} ke keranjang`}
-                                            className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-600 text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-brand-300"
-                                        >
-                                            <Plus className="size-4" aria-hidden />
-                                        </button>
-                                    </div>
+                                        }}
+                                        aria-label={`Tambah ${item.nama} ke keranjang`}
+                                    >
+                                        Tambah
+                                    </Button>
                                 </div>
                             </article>
                         ))}
