@@ -172,7 +172,7 @@ export function MenuCustomizer({ menu, initial, onClose, onSubmit, submitLabel =
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="menu-detail-title"
-                className="flex max-h-[92vh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-xl border border-gray-100 bg-white shadow-sm sm:rounded-xl"
+                className="flex max-h-[92vh] w-full max-w-[480px] flex-col overflow-hidden rounded-t-2xl border border-gray-200 bg-white shadow-2xl sm:rounded-2xl"
             >
                 <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
                     <div>

@@ -9,10 +9,10 @@ interface PageHeaderProps {
 
 export function PageHeader({ eyebrow, title, description, children }: PageHeaderProps) {
     return (
-        <header className="space-y-2">
-            {eyebrow && <p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary-700">{eyebrow}</p>}
-            <h1 className="max-w-3xl text-[1.75rem] leading-tight md:text-h1">{title}</h1>
-            {description && <p className="max-w-2xl text-muted">{description}</p>}
+        <header className="space-y-1.5">
+            {eyebrow && <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-600">{eyebrow}</p>}
+            <h1 className="text-2xl font-extrabold leading-tight text-gray-900 md:text-3xl">{title}</h1>
+            {description && <p className="max-w-2xl text-sm text-gray-500">{description}</p>}
             {children}
         </header>
     );

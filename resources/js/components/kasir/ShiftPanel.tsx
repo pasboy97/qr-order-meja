@@ -102,7 +102,7 @@ function ShiftModal({ title, description, children, onClose }: ShiftModalProps) 
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="shift-modal-title"
-                className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-xl border border-slate-200 bg-white p-4 shadow-xl sm:rounded-xl"
+                className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-5 shadow-2xl sm:rounded-2xl"
             >
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <div>
@@ -193,7 +193,10 @@ export function ShiftPanel({ shift, loading, saving, error, onStart, onCloseShif
 
     return (
         <>
-            <section aria-labelledby="shift-title" className="rounded-xl border border-slate-200 bg-white p-4">
+            <section
+                aria-labelledby="shift-title"
+                className="rounded-card border border-gray-200 bg-white p-4 shadow-card"
+            >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
                         <span

@@ -924,8 +924,21 @@ export function KasirWorkspace({
             : 'Proses Bayar';
 
     return (
-        <div className="-mx-4 -my-6 min-h-[calc(100vh-4rem)] bg-slate-100 p-4 sm:-mx-6 sm:p-6">
+        <div className="min-h-full bg-gray-100 p-4 sm:p-6">
             <div className="mx-auto max-w-7xl space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-600">POS</p>
+                        <h1 className="text-2xl font-extrabold text-gray-900">Kasir</h1>
+                        <p className="text-sm text-gray-500">
+                            Mode cepat, minim scroll, dan shift kasir dalam satu layar.
+                        </p>
+                    </div>
+                    <span className="rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 shadow-sm">
+                        {restaurantName}
+                    </span>
+                </div>
+
                 <ShiftPanel
                     shift={shift}
                     loading={shiftLoading}
@@ -935,7 +948,7 @@ export function KasirWorkspace({
                     onCloseShift={closeShift}
                 />
 
-                <div className="rounded-xl border border-slate-200 bg-white p-2">
+                <div className="rounded-card border border-gray-200 bg-white p-2 shadow-card">
                     <div role="tablist" aria-label="Mode transaksi kasir" className="grid gap-2 sm:grid-cols-3">
                         {modeOptions.map((option) => {
                             const Icon = option.icon;
@@ -953,7 +966,7 @@ export function KasirWorkspace({
                                         'flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
                                         selected
                                             ? 'bg-primary-600 text-white'
-                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200',
                                     )}
                                 >
                                     <Icon className="size-4" aria-hidden />
@@ -965,8 +978,8 @@ export function KasirWorkspace({
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-1 pt-2">
                         <p className="text-xs text-slate-500">Mode Cepat • Minim Scroll</p>
                         <div className="flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700">
-                                <span className="size-2 rounded-full bg-primary-500" aria-hidden />
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-700">
+                                <span className="size-1.5 rounded-full bg-brand-500" aria-hidden />
                                 {shift?.active ? 'Shift Aktif' : 'Shift Belum Dimulai'}
                             </span>
                             {stafEmail && <span className="text-[11px] text-slate-500">{stafEmail}</span>}
@@ -995,7 +1008,7 @@ export function KasirWorkspace({
                 <div className="grid gap-4 lg:grid-cols-12">
                     <section
                         id="pilih-menu"
-                        className="flex scroll-mt-6 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-7"
+                        className="flex scroll-mt-6 flex-col gap-3 rounded-card border border-gray-200 bg-white p-4 shadow-card lg:col-span-7"
                     >
                         {loading && menu.length === 0 ? (
                             <p className="py-6 text-center text-sm text-slate-400">Memuat menu...</p>
@@ -1008,7 +1021,7 @@ export function KasirWorkspace({
                         )}
                     </section>
 
-                    <aside className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5">
+                    <aside className="flex flex-col justify-between gap-4 rounded-card border border-gray-200 bg-white p-4 shadow-card lg:col-span-5">
                         <OrderSummary
                             draft={draft}
                             menu={menu}
@@ -1334,7 +1347,7 @@ export function KasirWorkspace({
                     </div>
                 )}
 
-                <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+                <section className="space-y-3 rounded-card border border-gray-200 bg-white p-4 shadow-card">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <h2 className="text-sm font-semibold text-slate-700">Pesanan Hari Ini</h2>
@@ -1359,7 +1372,7 @@ export function KasirWorkspace({
                                         'rounded-full px-3 py-1 text-xs font-medium transition-colors',
                                         statusFilter === option.value
                                             ? 'bg-slate-800 text-white'
-                                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200',
                                     )}
                                 >
                                     {option.label}

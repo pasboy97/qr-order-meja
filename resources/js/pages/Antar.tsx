@@ -130,14 +130,18 @@ export default function Antar() {
                 <p className="text-sm text-muted">Memuat pesanan...</p>
             ) : orders.length === 0 ? (
                 <Card>
-                    <CardContent>
-                        <p className="text-muted">Belum ada pesanan siap untuk diantar.</p>
+                    <CardContent className="flex flex-col items-center justify-center py-12 text-center">
+                        <span className="grid size-12 place-items-center rounded-full bg-brand-50 text-brand-600">
+                            <HandPlatter className="size-6" aria-hidden />
+                        </span>
+                        <p className="mt-3 text-sm font-bold text-gray-900">Belum ada pesanan siap diantar.</p>
+                        <p className="mt-1 text-xs text-gray-500">Pesanan muncul setelah dapur menandainya siap.</p>
                     </CardContent>
                 </Card>
             ) : (
-                <section aria-label="Pesanan siap diantar" className="grid gap-4 md:grid-cols-2">
+                <section aria-label="Pesanan siap diantar" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {orders.map((order) => (
-                        <Card key={order.id}>
+                        <Card key={order.id} className="overflow-hidden border-l-4 border-l-success">
                             <CardHeader>
                                 <div className="flex items-start justify-between gap-3">
                                     <div>

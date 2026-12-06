@@ -11,6 +11,17 @@
         'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
+    --color-brand-50: #eff6ff;
+    --color-brand-100: #dbeafe;
+    --color-brand-200: #bfdbfe;
+    --color-brand-300: #93c5fd;
+    --color-brand-400: #60a5fa;
+    --color-brand-500: #3b82f6;
+    --color-brand-600: #2563eb;
+    --color-brand-700: #1d4ed8;
+    --color-brand-800: #1e40af;
+    --color-brand-900: #1e3a8a;
+
     --color-primary-50: #eff6ff;
     --color-primary-100: #dbeafe;
     --color-primary-200: #bfdbfe;
@@ -22,18 +33,42 @@
     --color-primary-800: #1e40af;
     --color-primary-900: #1e3a8a;
 
-    --color-canvas: #f8fafc;
-    --color-surface: #ffffff;
-    --color-line: #e2e8f0;
-    --color-ink: #0f172a;
-    --color-muted: #475569;
+    --color-gray-50: #f9fafb;
+    --color-gray-100: #f2f4f7;
+    --color-gray-200: #e4e7ec;
+    --color-gray-300: #d0d5dd;
+    --color-gray-400: #98a2b3;
+    --color-gray-500: #667085;
+    --color-gray-600: #475467;
+    --color-gray-700: #344054;
+    --color-gray-800: #1d2939;
+    --color-gray-900: #101828;
+    --color-gray-950: #0c111d;
 
-    --color-success: #16a34a;
-    --color-warning: #d97706;
-    --color-error: #dc2626;
-    --color-success-strong: #166534;
-    --color-warning-strong: #92400e;
-    --color-error-strong: #b91c1c;
+    --color-slate-50: #f9fafb;
+    --color-slate-100: #f2f4f7;
+    --color-slate-200: #e4e7ec;
+    --color-slate-300: #d0d5dd;
+    --color-slate-400: #98a2b3;
+    --color-slate-500: #667085;
+    --color-slate-600: #475467;
+    --color-slate-700: #344054;
+    --color-slate-800: #1d2939;
+    --color-slate-900: #101828;
+    --color-slate-950: #0c111d;
+
+    --color-canvas: #f9fafb;
+    --color-surface: #ffffff;
+    --color-line: #e4e7ec;
+    --color-ink: #101828;
+    --color-muted: #667085;
+
+    --color-success: #12b76a;
+    --color-warning: #f79009;
+    --color-error: #f04438;
+    --color-success-strong: #027a48;
+    --color-warning-strong: #b54708;
+    --color-error-strong: #b42318;
 
     --text-base: 1rem;
     --text-base--line-height: 1.6;
@@ -42,9 +77,9 @@
     --text-h1: 2.5rem;
     --text-h1--line-height: 1.15;
 
-    --radius-button: 0.5rem;
-    --radius-card: 0.75rem;
-    --shadow-card: 0 1px 3px 0 rgb(15 23 42 / 0.08);
+    --radius-button: 0.625rem;
+    --radius-card: 1rem;
+    --shadow-card: 0 1px 3px 0 rgb(16 24 40 / 0.1), 0 1px 2px -1px rgb(16 24 40 / 0.1);
 }
 
 @layer base {

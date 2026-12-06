@@ -119,9 +119,15 @@ interface OrderCardProps {
 
 function KitchenOrderCard({ order, highlighted, advancing, onAdvance, onPrint }: OrderCardProps) {
     const next = nextStatus[order.status];
+    const accent =
+        order.status === 'siap'
+            ? 'border-l-success'
+            : order.status === 'diproses'
+              ? 'border-l-brand-500'
+              : 'border-l-warning';
 
     return (
-        <Card className={cn('shrink-0 overflow-hidden', highlighted && 'ring-2 ring-primary-200')}>
+        <Card className={cn('shrink-0 overflow-hidden border-l-4', accent, highlighted && 'ring-2 ring-brand-200')}>
             <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                 <div className="min-w-0">
                     <p className="text-xs font-semibold tracking-wide text-muted uppercase">{order.code}</p>
@@ -174,7 +180,7 @@ function KitchenOrderCard({ order, highlighted, advancing, onAdvance, onPrint }:
                 </div>
             </div>
 
-            <div className="flex items-center gap-2 border-t border-line bg-canvas/60 px-4 py-3">
+            <div className="flex items-center gap-2 border-t border-line bg-gray-50/60 px-4 py-3">
                 <Button
                     variant="secondary"
                     size="sm"
@@ -209,21 +215,31 @@ interface KitchenColumnProps {
 }
 
 function KitchenColumn({ column, orders, recentId, advancingId, onAdvance, onPrint }: KitchenColumnProps) {
+    const countClass =
+        column.key === 'baru'
+            ? 'bg-warning/10 text-warning-strong'
+            : column.key === 'diproses'
+              ? 'bg-brand-50 text-brand-700'
+              : 'bg-success/10 text-success-strong';
+
     return (
         <section
             aria-labelledby={`kolom-${column.key}`}
-            className="flex min-h-[18rem] min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface md:min-h-0"
+            className="flex min-h-[18rem] min-w-0 flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card md:min-h-0"
         >
             <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
                 <div>
-                    <h2 id={`kolom-${column.key}`} className="text-lg font-bold">
+                    <h2 id={`kolom-${column.key}`} className="text-base font-extrabold">
                         {column.title}
                     </h2>
-                    <p className="text-xs text-muted">{column.hint}</p>
+                    <p className="text-[11px] text-muted">{column.hint}</p>
                 </div>
                 <span
                     aria-label={`${orders.length} pesanan`}
-                    className="inline-flex min-w-8 items-center justify-center rounded-full bg-primary-50 px-2 py-1 text-sm font-bold text-primary-700"
+                    className={cn(
+                        'inline-flex min-w-8 items-center justify-center rounded-full px-2 py-1 text-sm font-extrabold',
+                        countClass,
+                    )}
                 >
                     {orders.length}
                 </span>
@@ -453,16 +469,32 @@ export default function Dapur({ restaurantName }: Props) {
         column,
         orders: orders.filter((order) => column.statuses.includes(order.status)),
     }));
+    const countFor = (key: string) => groupedOrders.find((group) => group.column.key === key)?.orders.length ?? 0;
 
     return (
         <div className="flex h-full min-h-0 flex-col gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h1 className="text-xl font-bold sm:text-2xl">Layar Dapur</h1>
-                    <p className="text-sm text-muted">
+                    <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand-600">Dapur</p>
+                    <h1 className="text-2xl font-extrabold text-gray-900">Layar Dapur</h1>
+                    <p className="mt-1 max-w-2xl text-sm text-gray-500">
                         Pesanan yang sudah dibayar atau open bill masuk ke kolom Baru. Klik Cetak untuk tiket kertas
                         80mm.
                     </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-gray-600 shadow-card">
+                            {orders.length} pesanan aktif
+                        </span>
+                        <span className="rounded-full bg-warning/10 px-3 py-1.5 text-xs font-bold text-warning-strong">
+                            {countFor('baru')} baru
+                        </span>
+                        <span className="rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-700">
+                            {countFor('diproses')} diproses
+                        </span>
+                        <span className="rounded-full bg-success/10 px-3 py-1.5 text-xs font-bold text-success-strong">
+                            {countFor('siap')} siap
+                        </span>
+                    </div>
                 </div>
                 <ConnectionBadge online={online} />
             </div>

@@ -23,25 +23,25 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
     primary:
-        'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 disabled:bg-primary-300 disabled:text-white',
+        'bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-300 disabled:text-white disabled:shadow-none',
     secondary:
-        'border border-primary-200 bg-surface text-primary-700 hover:bg-primary-50 active:bg-primary-100 disabled:border-line disabled:text-muted/50',
-    ghost: 'bg-transparent text-primary-700 hover:bg-primary-50 active:bg-primary-100 disabled:text-muted/50',
-    danger: 'bg-error text-white hover:bg-error-strong active:bg-error-strong/90 disabled:bg-error/40 disabled:text-white',
+        'border border-brand-200 bg-white text-brand-700 shadow-sm hover:bg-brand-50 active:bg-brand-100 disabled:border-gray-200 disabled:text-gray-400',
+    ghost: 'bg-transparent text-brand-700 hover:bg-brand-50 active:bg-brand-100 disabled:text-gray-400',
+    danger: 'bg-error text-white shadow-sm hover:bg-error-strong active:bg-error-strong/90 disabled:bg-error/40 disabled:text-white disabled:shadow-none',
     cashier:
-        'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 disabled:bg-primary-300 disabled:text-white',
+        'bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-300 disabled:text-white disabled:shadow-none',
     neutral:
-        'border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:text-slate-300',
+        'border border-gray-300 bg-white text-gray-700 shadow-sm hover:bg-gray-50 active:bg-gray-100 disabled:text-gray-300',
     customer:
-        'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-800 disabled:bg-primary-300 disabled:text-white',
+        'bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-300 disabled:text-white disabled:shadow-none',
     customerOutline:
-        'border border-primary-600 bg-white text-primary-600 hover:bg-primary-600 hover:text-white active:bg-primary-700 disabled:border-gray-300 disabled:text-gray-400',
+        'border border-brand-600 bg-white text-brand-600 shadow-sm hover:bg-brand-600 hover:text-white active:bg-brand-700 disabled:border-gray-300 disabled:text-gray-400',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-    sm: 'px-3 py-2 text-sm',
-    md: 'px-4 py-2.5 text-sm',
-    lg: 'px-5 py-3 text-base',
+    sm: 'min-h-9 px-3 py-1.5 text-xs',
+    md: 'min-h-10 px-4 py-2 text-sm',
+    lg: 'min-h-11 px-5 py-3 text-sm',
 };
 
 export function Button({
@@ -59,7 +59,7 @@ export function Button({
         <button
             type={type}
             className={cn(
-                'inline-flex min-h-11 items-center justify-center gap-2 rounded-button font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed',
+                'inline-flex items-center justify-center gap-2 rounded-button font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed',
                 variantStyles[variant],
                 sizeStyles[size],
                 fullWidth && 'w-full',

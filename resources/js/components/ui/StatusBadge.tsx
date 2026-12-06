@@ -12,37 +12,37 @@ export type OrderStatus =
 const statusStyles: Record<OrderStatus, { label: string; className: string; dotClassName: string }> = {
     menunggu_pembayaran: {
         label: 'Menunggu pembayaran',
-        className: 'border-warning/30 bg-warning/10 text-warning-strong',
+        className: 'border-warning/20 bg-warning/10 text-warning-strong',
         dotClassName: 'bg-warning',
     },
     open_bill: {
         label: 'Open Bill',
-        className: 'border-warning/30 bg-warning/10 text-warning-strong',
+        className: 'border-warning/20 bg-warning/10 text-warning-strong',
         dotClassName: 'bg-warning',
     },
     dibayar: {
         label: 'Dibayar',
-        className: 'border-success/30 bg-success/10 text-success-strong',
+        className: 'border-success/20 bg-success/10 text-success-strong',
         dotClassName: 'bg-success',
     },
     diproses: {
         label: 'Diproses',
-        className: 'border-primary-200 bg-primary-50 text-primary-700',
-        dotClassName: 'bg-primary-600',
+        className: 'border-brand-200 bg-brand-50 text-brand-700',
+        dotClassName: 'bg-brand-600',
     },
     siap: {
         label: 'Siap',
-        className: 'border-success/30 bg-success/10 text-success-strong',
+        className: 'border-success/20 bg-success/10 text-success-strong',
         dotClassName: 'bg-success',
     },
     diantar: {
         label: 'Sudah diantar',
-        className: 'border-primary-200 bg-primary-50 text-primary-700',
-        dotClassName: 'bg-primary-600',
+        className: 'border-brand-200 bg-brand-50 text-brand-700',
+        dotClassName: 'bg-brand-600',
     },
     kedaluwarsa: {
         label: 'Kedaluwarsa',
-        className: 'border-error/30 bg-error/10 text-error-strong',
+        className: 'border-error/20 bg-error/10 text-error-strong',
         dotClassName: 'bg-error',
     },
 };
@@ -58,7 +58,7 @@ export function StatusBadge({ status, className }: StatusBadgeProps) {
     return (
         <span
             className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold',
+                'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold',
                 style.className,
                 className,
             )}

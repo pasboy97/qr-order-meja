@@ -20,17 +20,17 @@ export function Input({ label, error, hint, loading = false, id, className, disa
 
     return (
         <div className="space-y-1.5">
-            <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
+            <label htmlFor={inputId} className="block text-sm font-semibold text-gray-700">
                 {label}
             </label>
             <div className="relative">
                 <input
                     id={inputId}
                     className={cn(
-                        'min-h-11 w-full rounded-button border bg-surface px-3.5 py-2.5 text-base text-ink transition-colors placeholder:text-muted/60 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted',
+                        'min-h-11 w-full rounded-button border bg-white px-3.5 py-2.5 text-sm text-gray-900 shadow-sm transition-colors placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400',
                         error
-                            ? 'border-error focus-visible:border-error focus-visible:ring-error/20'
-                            : 'border-line hover:border-primary-300 focus-visible:border-primary-600 focus-visible:ring-primary-600/20',
+                            ? 'border-error focus-visible:border-error focus-visible:ring-error/15'
+                            : 'border-gray-200 hover:border-gray-300 focus-visible:border-brand-500 focus-visible:ring-brand-500/15',
                         loading && 'pr-10',
                         className,
                     )}
@@ -42,13 +42,13 @@ export function Input({ label, error, hint, loading = false, id, className, disa
                 />
                 {loading && (
                     <Loader2
-                        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted"
+                        className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-gray-400"
                         aria-hidden
                     />
                 )}
             </div>
             {message && (
-                <p id={messageId} className={cn('text-sm', error ? 'text-error' : 'text-muted')}>
+                <p id={messageId} className={cn('text-xs', error ? 'text-error' : 'text-gray-500')}>
                     {message}
                 </p>
             )}

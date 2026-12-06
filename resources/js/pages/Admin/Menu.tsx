@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 
 import { ModifierManager } from '../../components/admin/ModifierManager';
 import type { AdminModifierGroup } from '../../components/admin/ModifierManager';
+import { MenuPhoto } from '../../components/menu/MenuPhoto';
 import { PageHeader } from '../../components/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/Card';
@@ -426,22 +427,12 @@ export default function Index({ menu, modifierGroups: initialModifierGroups }: P
                                             <tr key={item.id}>
                                                 <td className="px-5 py-3">
                                                     <div className="flex items-center gap-3">
-                                                        {(item.fotoUrl ?? item.gambarUrl) ? (
-                                                            <img
-                                                                src={item.fotoUrl ?? item.gambarUrl ?? ''}
-                                                                alt={item.nama}
-                                                                loading="lazy"
-                                                                className="size-11 shrink-0 rounded-button object-cover"
-                                                            />
-                                                        ) : (
-                                                            <span
-                                                                title="Foto belum tersedia"
-                                                                className="grid size-11 shrink-0 place-items-center rounded-button bg-canvas text-muted"
-                                                            >
-                                                                <ImageOff className="size-5" aria-hidden />
-                                                                <span className="sr-only">Foto belum tersedia</span>
-                                                            </span>
-                                                        )}
+                                                        <MenuPhoto
+                                                            src={item.fotoUrl ?? item.gambarUrl}
+                                                            alt={item.nama}
+                                                            className="size-11 shrink-0 rounded-button"
+                                                            iconClassName="size-5"
+                                                        />
                                                         <div className="min-w-0">
                                                             <p className="font-semibold text-ink">{item.nama}</p>
                                                             <p className="max-w-xs truncate text-xs text-muted">

@@ -1,14 +1,13 @@
 import { router } from '@inertiajs/react';
-import { ImageOff, Minus, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { Minus, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
-import { PageHeader } from '../../components/PageHeader';
 import { MenuCustomizer } from '../../components/menu/MenuCustomizer';
 import type { MenuForOrder, MenuSelection } from '../../components/menu/MenuCustomizer';
 import { Button } from '../../components/ui/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 import { Tabs } from '../../components/ui/Tabs';
 import type { TabItem } from '../../components/ui/Tabs';
+import { cn } from '../../components/ui/cn';
 import { CART_MAX_QUANTITY, useCart } from '../../contexts/CartContext';
 import type { CartLine } from '../../contexts/CartContext';
 import { ApiError, apiErrorMessage, apiRequest } from '../../lib/api';
@@ -30,6 +29,15 @@ interface CustomizerState {
     editingKey: string | null;
 }
 
+const photoGradients = [
+    'from-amber-200 via-orange-200 to-rose-200',
+    'from-orange-200 via-amber-300 to-yellow-300',
+    'from-rose-200 via-red-200 to-orange-300',
+    'from-yellow-100 via-amber-200 to-yellow-300',
+    'from-yellow-200 via-orange-200 to-amber-300',
+    'from-sky-100 via-cyan-200 to-blue-200',
+];
+
 function isOrderResponse(value: unknown): value is { kode: string } {
     return (
         typeof value === 'object' &&
@@ -46,6 +54,64 @@ function modifierText(line: CartLine): string {
 
 function modifierPrice(line: CartLine): number {
     return line.modifiers.reduce((sum, modifier) => sum + modifier.hargaTambahan, 0);
+}
+
+function menuInitials(name: string): string {
+    const words = name.trim().split(/\s+/).filter(Boolean);
+
+    if (words.length === 0) {
+        return 'MN';
+    }
+
+    if (words.length === 1) {
+        return words[0]!.slice(0, 2).toUpperCase();
+    }
+
+    return `${words[0]![0]}${words[1]![0]}`.toUpperCase();
+}
+
+function MenuImage({ item, className }: { item: MenuForOrder; className?: string }) {
+    const src = item.fotoUrl ?? item.gambarUrl;
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        setFailed(false);
+    }, [src]);
+
+    if (!src || failed) {
+        const gradient = photoGradients[item.id % photoGradients.length];
+
+        return (
+            <div
+                className={cn(
+                    'relative flex items-center justify-center overflow-hidden bg-gradient-to-br',
+                    gradient,
+                    className,
+                )}
+            >
+                <div
+                    className="absolute inset-0 opacity-30"
+                    style={{
+                        backgroundImage: 'radial-gradient(circle at 20% 30%, white 1px, transparent 1px)',
+                        backgroundSize: '16px 16px',
+                    }}
+                />
+                <span className="relative grid size-14 place-items-center rounded-full bg-white/75 text-lg font-extrabold text-gray-700 shadow-sm">
+                    {menuInitials(item.nama)}
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <img
+            src={src}
+            alt={item.nama}
+            loading="lazy"
+            onError={() => setFailed(true)}
+            className={cn('object-cover', className)}
+        />
+    );
 }
 
 export default function Show({ tableName, tableToken, menus, toko, error }: Props) {
@@ -103,6 +169,13 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
         setCustomizer(null);
     }
 
+    function scrollToCart() {
+        const cartElement = document.getElementById('keranjang');
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        cartElement?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+
     const submitOrder = async () => {
         if (!tableToken || cartItems.length === 0) {
             return;
@@ -141,135 +214,166 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
 
     if (error) {
         return (
-            <div className="space-y-6">
-                <PageHeader eyebrow="Menu" title="Meja tidak ditemukan" />
-                <Card>
-                    <CardContent>
-                        <p className="text-muted">{error}</p>
-                    </CardContent>
-                </Card>
+            <div className="rounded-card border border-gray-200 bg-white p-5 shadow-card">
+                <h2 className="text-lg font-bold text-gray-900">Meja tidak ditemukan</h2>
+                <p className="mt-1 text-sm text-gray-500">{error}</p>
             </div>
         );
     }
 
     return (
-        <div className="space-y-6">
-            <PageHeader
-                eyebrow="Menu"
-                title={`${tableName ?? 'Meja'}, silakan pilih menu`}
-                description="Pilih menu favorit Anda, atur jumlahnya di keranjang, lalu lanjutkan pembayaran."
-            />
+        <div className="space-y-5">
+            <section className="relative overflow-hidden rounded-card bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 p-4 text-white shadow-card">
+                <div className="absolute -right-8 -top-10 size-32 rounded-full bg-white/10" />
+                <div className="absolute -bottom-12 right-8 size-24 rounded-full bg-white/10" />
+                <div className="relative">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-100">
+                        Selamat datang di
+                    </p>
+                    <h2 className="mt-1 text-xl font-extrabold leading-tight">{toko.namaToko}</h2>
+                    <p className="mt-1 max-w-[18rem] text-xs leading-5 text-brand-100">
+                        Pilih menu favoritmu, pesan langsung dari meja, dan bayar tanpa antre.
+                    </p>
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold ring-1 ring-white/20">
+                        <svg
+                            className="size-3.5"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+                            <circle cx="12" cy="10" r="2.5" />
+                        </svg>
+                        Nomor {tableName ?? 'Meja'}
+                    </div>
+                </div>
+            </section>
 
             <Tabs items={categoryTabs} value={category} onChange={setCategory} label="Kategori menu" />
 
-            {visibleMenus.length === 0 ? (
-                <Card>
-                    <CardContent>
-                        <p className="text-muted">Belum ada menu yang bisa dipesan saat ini.</p>
-                    </CardContent>
-                </Card>
-            ) : (
-                <section aria-label={`Menu ${category}`} className="grid gap-4 sm:grid-cols-2">
-                    {visibleMenus.map((item) => (
-                        <Card key={item.id} className="flex flex-col overflow-hidden">
-                            <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-canvas">
-                                {(item.fotoUrl ?? item.gambarUrl) ? (
-                                    <img
-                                        src={item.fotoUrl ?? item.gambarUrl ?? undefined}
-                                        alt={item.nama}
-                                        loading="lazy"
-                                        className="size-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="text-center text-muted">
-                                        <ImageOff className="mx-auto size-8" aria-hidden />
-                                        <p className="mt-2 text-xs">Foto belum tersedia</p>
-                                    </div>
-                                )}
-                                {!item.tersedia && (
-                                    <span className="absolute top-3 left-3 rounded-full bg-error px-2.5 py-1 text-xs font-bold text-white">
-                                        Habis
-                                    </span>
-                                )}
-                            </div>
+            <section>
+                <div className="mb-3 flex items-end justify-between gap-3">
+                    <div>
+                        <h2 className="text-base font-extrabold text-gray-900">
+                            {category === 'Semua' ? 'Paling Laris' : category}
+                        </h2>
+                        <p className="text-[11px] font-medium text-gray-500">{visibleMenus.length} menu tersedia</p>
+                    </div>
+                    <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700">
+                        {menus.length} menu
+                    </span>
+                </div>
 
-                            <CardContent className="flex flex-1 flex-col gap-4">
-                                <div className="space-y-1">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <h2 className="text-lg font-bold text-ink">{item.nama}</h2>
-                                        <p className="shrink-0 font-bold text-primary-700">
+                {visibleMenus.length === 0 ? (
+                    <div className="rounded-card border border-dashed border-gray-300 bg-white/70 p-6 text-center">
+                        <p className="text-sm font-semibold text-gray-700">Belum ada menu yang bisa dipesan.</p>
+                        <p className="mt-1 text-xs text-gray-500">Coba pilih kategori lain.</p>
+                    </div>
+                ) : (
+                    <div className="grid grid-cols-2 gap-3">
+                        {visibleMenus.map((item) => (
+                            <article
+                                key={item.id}
+                                className="overflow-hidden rounded-card border border-gray-200 bg-white shadow-card"
+                            >
+                                <div className="relative">
+                                    <MenuImage item={item} className="h-28 w-full" />
+                                    {!item.tersedia && (
+                                        <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-error-strong">
+                                            Habis
+                                        </span>
+                                    )}
+                                </div>
+                                <div className="p-3">
+                                    <h3 className="text-sm font-extrabold leading-tight text-gray-900">{item.nama}</h3>
+                                    {item.deskripsi && (
+                                        <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-gray-500">
+                                            {item.deskripsi}
+                                        </p>
+                                    )}
+                                    <div className="mt-2 flex items-center justify-between gap-2">
+                                        <p className="text-sm font-extrabold text-brand-700">
                                             {formatRupiah(item.harga)}
                                         </p>
+                                        <button
+                                            type="button"
+                                            disabled={!item.tersedia}
+                                            onClick={() =>
+                                                item.modifierGroups.length > 0 ? openMenu(item) : cart.addLine(item.id)
+                                            }
+                                            aria-label={`Tambah ${item.nama} ke keranjang`}
+                                            className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-600 text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-brand-300"
+                                        >
+                                            <Plus className="size-4" aria-hidden />
+                                        </button>
                                     </div>
-                                    {item.deskripsi && <p className="text-sm text-muted">{item.deskripsi}</p>}
                                 </div>
+                            </article>
+                        ))}
+                    </div>
+                )}
+            </section>
 
-                                <div className="mt-auto flex items-center justify-between gap-3">
-                                    <span className="text-xs font-semibold uppercase tracking-wide text-muted">
-                                        {item.kategori}
-                                    </span>
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        disabled={!item.tersedia}
-                                        onClick={() =>
-                                            item.modifierGroups.length > 0 ? openMenu(item) : cart.addLine(item.id)
-                                        }
-                                        aria-label={`Tambah ${item.nama} ke keranjang`}
-                                    >
-                                        <Plus className="size-4" aria-hidden />
-                                        Tambah
-                                    </Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ))}
-                </section>
-            )}
-
-            <section id="keranjang" aria-labelledby="keranjang-title" className="scroll-mt-6">
-                <Card>
-                    <CardHeader>
-                        <div className="flex items-center justify-between gap-4">
-                            <CardTitle id="keranjang-title">Keranjang</CardTitle>
-                            <span className="text-sm text-muted">{cart.itemCount} item</span>
+            <section id="keranjang" aria-labelledby="keranjang-title" className="scroll-mt-4">
+                <div className="rounded-card border border-gray-200 bg-white p-4 shadow-card">
+                    <div className="flex items-start justify-between gap-2 border-b border-gray-100 pb-3">
+                        <div>
+                            <h2 id="keranjang-title" className="text-sm font-extrabold text-gray-900">
+                                Keranjang
+                            </h2>
+                            <p className="text-[11px] font-medium text-gray-500">{cart.itemCount} item dipilih</p>
                         </div>
-                    </CardHeader>
+                        <span className="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-700">
+                            {cartItems.length} baris
+                        </span>
+                    </div>
 
-                    <CardContent>
+                    <div className="pt-3">
                         {cartItems.length === 0 ? (
-                            <p className="rounded-button border border-dashed border-line bg-canvas px-4 py-8 text-center text-muted">
+                            <p className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
                                 Keranjang masih kosong. Pilih menu dulu.
                             </p>
                         ) : (
-                            <div className="space-y-4">
+                            <div className="space-y-3">
                                 {cartItems.map(({ line, menu, unitPrice }) => (
-                                    <div
-                                        key={line.key}
-                                        className="flex flex-col gap-3 border-b border-line pb-4 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-                                    >
-                                        <div className="min-w-0">
-                                            <p className="font-semibold text-ink">{menu.nama}</p>
-                                            {line.modifiers.length > 0 && (
-                                                <p className="text-sm text-muted">{modifierText(line)}</p>
-                                            )}
-                                            {line.catatan && (
-                                                <p className="text-sm text-muted">Catatan: {line.catatan}</p>
-                                            )}
-                                            <p className="text-sm text-muted">{formatRupiah(unitPrice)} per item</p>
+                                    <div key={line.key} className="rounded-xl border border-gray-200 bg-gray-50 p-3">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-bold text-gray-900">{menu.nama}</p>
+                                                {line.modifiers.length > 0 && (
+                                                    <p className="text-[11px] font-semibold text-brand-700">
+                                                        {modifierText(line)}
+                                                    </p>
+                                                )}
+                                                {line.catatan && (
+                                                    <p className="text-[11px] text-warning-strong">
+                                                        Catatan: {line.catatan}
+                                                    </p>
+                                                )}
+                                                <p className="mt-0.5 text-[11px] text-gray-500">
+                                                    {formatRupiah(unitPrice)} per item
+                                                </p>
+                                            </div>
+                                            <p className="shrink-0 text-sm font-extrabold text-gray-900">
+                                                {formatRupiah(unitPrice * line.quantity)}
+                                            </p>
                                         </div>
 
-                                        <div className="flex items-center justify-between gap-4 sm:justify-end">
-                                            <div className="inline-flex items-center rounded-button border border-line bg-surface">
+                                        <div className="mt-2 flex items-center justify-between gap-2">
+                                            <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white">
                                                 <button
                                                     type="button"
                                                     onClick={() => cart.setQuantity(line.key, line.quantity - 1)}
                                                     aria-label={`Kurangi jumlah ${menu.nama}`}
-                                                    className="grid size-11 place-items-center rounded-l-button text-muted transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset"
+                                                    className="grid size-8 place-items-center rounded-l-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
                                                 >
-                                                    <Minus className="size-4" aria-hidden />
+                                                    <Minus className="size-3.5" aria-hidden />
                                                 </button>
-                                                <span className="min-w-8 text-center text-sm font-bold tabular-nums text-ink">
+                                                <span className="min-w-7 text-center text-xs font-bold tabular-nums text-gray-900">
                                                     {line.quantity}
                                                 </span>
                                                 <button
@@ -277,67 +381,61 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                                     disabled={line.quantity >= CART_MAX_QUANTITY}
                                                     onClick={() => cart.setQuantity(line.key, line.quantity + 1)}
                                                     aria-label={`Tambah jumlah ${menu.nama}`}
-                                                    className="grid size-11 place-items-center rounded-r-button text-muted transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-muted/40"
+                                                    className="grid size-8 place-items-center rounded-r-lg text-gray-500 transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset disabled:cursor-not-allowed disabled:text-gray-300"
                                                 >
-                                                    <Plus className="size-4" aria-hidden />
+                                                    <Plus className="size-3.5" aria-hidden />
                                                 </button>
                                             </div>
-                                            <p className="w-24 text-right font-bold text-ink">
-                                                {formatRupiah(unitPrice * line.quantity)}
-                                            </p>
-                                        </div>
 
-                                        <div className="flex items-center justify-end gap-1">
-                                            <button
-                                                type="button"
-                                                onClick={() => editLine(line, menu)}
-                                                className="inline-flex min-h-9 items-center gap-1 rounded-button px-2 text-xs font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600"
-                                            >
-                                                <Pencil className="size-3.5" aria-hidden />
-                                                Ubah
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => cart.removeLine(line.key)}
-                                                aria-label={`Hapus ${menu.nama}`}
-                                                className="grid size-9 place-items-center rounded-button text-muted hover:bg-error/10 hover:text-error-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
-                                            >
-                                                <Trash2 className="size-4" aria-hidden />
-                                            </button>
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => editLine(line, menu)}
+                                                    className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                                                >
+                                                    <Pencil className="size-3" aria-hidden />
+                                                    Ubah
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => cart.removeLine(line.key)}
+                                                    aria-label={`Hapus ${menu.nama}`}
+                                                    className="grid size-8 place-items-center rounded-lg text-gray-400 hover:bg-error/10 hover:text-error-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error"
+                                                >
+                                                    <Trash2 className="size-3.5" aria-hidden />
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
                                 ))}
 
-                                <dl className="space-y-1.5 border-t border-line pt-4 text-sm">
+                                <dl className="space-y-1.5 border-t border-gray-200 pt-3 text-xs">
                                     <div className="flex justify-between gap-3">
-                                        <dt className="text-muted">Subtotal</dt>
-                                        <dd className="font-semibold text-ink">{formatRupiah(biaya.subtotal)}</dd>
+                                        <dt className="text-gray-500">Subtotal</dt>
+                                        <dd className="font-semibold text-gray-900">{formatRupiah(biaya.subtotal)}</dd>
                                     </div>
                                     <div className="flex justify-between gap-3">
-                                        <dt className="text-muted">
+                                        <dt className="text-gray-500">
                                             Pajak PB1 ({biaya.pajakPersen}%)
                                             {biaya.modePajak === 'termasuk' && ' termasuk'}
                                         </dt>
-                                        <dd className="font-semibold text-ink">{formatRupiah(biaya.pajak)}</dd>
+                                        <dd className="font-semibold text-gray-900">{formatRupiah(biaya.pajak)}</dd>
                                     </div>
                                     <div className="flex justify-between gap-3">
-                                        <dt className="text-muted">
+                                        <dt className="text-gray-500">
                                             Service charge ({biaya.servicePersen}%)
                                             {biaya.modePajak === 'termasuk' && ' termasuk'}
                                         </dt>
-                                        <dd className="font-semibold text-ink">{formatRupiah(biaya.service)}</dd>
+                                        <dd className="font-semibold text-gray-900">{formatRupiah(biaya.service)}</dd>
+                                    </div>
+                                    <div className="flex justify-between gap-3 border-t border-gray-200 pt-2 text-base">
+                                        <dt className="font-extrabold text-gray-900">Total</dt>
+                                        <dd className="font-extrabold text-brand-700">{formatRupiah(biaya.total)}</dd>
                                     </div>
                                 </dl>
 
-                                <div className="flex items-center justify-between border-t border-line pt-4">
-                                    <span className="font-semibold text-ink">Total</span>
-                                    <span className="text-xl font-bold text-primary-700">
-                                        {formatRupiah(biaya.total)}
-                                    </span>
-                                </div>
-
                                 {biaya.modePajak === 'termasuk' && (
-                                    <p className="text-xs text-muted">
+                                    <p className="text-[11px] text-gray-500">
                                         Harga menu sudah termasuk pajak dan service charge.
                                     </p>
                                 )}
@@ -345,7 +443,7 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                 {submitError && (
                                     <p
                                         role="alert"
-                                        className="rounded-button border border-error/30 bg-error/10 px-3 py-2 text-sm text-error-strong"
+                                        className="rounded-xl border border-error/20 bg-error/10 px-3 py-2 text-sm font-medium text-error-strong"
                                     >
                                         {submitError}
                                     </p>
@@ -362,9 +460,37 @@ export default function Show({ tableName, tableToken, menus, toko, error }: Prop
                                 </Button>
                             </div>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </div>
             </section>
+
+            {cart.itemCount > 0 && (
+                <div className="fixed inset-x-0 bottom-0 z-30">
+                    <div className="mx-auto max-w-[480px] p-3">
+                        <div className="flex items-center gap-3 rounded-card border border-gray-200 bg-white p-3 shadow-2xl">
+                            <span className="relative grid size-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+                                <ShoppingBag className="size-5" aria-hidden />
+                                <span className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full bg-brand-600 text-[10px] font-extrabold text-white">
+                                    {cart.itemCount}
+                                </span>
+                            </span>
+                            <div className="min-w-0 flex-1">
+                                <p className="text-[10px] font-semibold text-gray-500">
+                                    {cart.itemCount} item di keranjang
+                                </p>
+                                <p className="text-base font-extrabold text-gray-900">{formatRupiah(biaya.total)}</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={scrollToCart}
+                                className="min-h-10 rounded-xl bg-brand-600 px-4 text-xs font-extrabold text-white shadow-sm transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+                            >
+                                Lihat Keranjang
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {customizer && (
                 <MenuCustomizer

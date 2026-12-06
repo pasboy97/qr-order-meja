@@ -122,7 +122,7 @@ function Dialog({ title, description, children, onClose }: DialogProps) {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="pengguna-dialog-title"
-                className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-xl border border-line bg-surface p-5 shadow-xl sm:rounded-xl"
+                className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-gray-200 bg-white p-5 shadow-2xl sm:rounded-2xl"
             >
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <div>
