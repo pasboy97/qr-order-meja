@@ -29,6 +29,7 @@ pub fn configure() -> ApplicationBuilder {
             routing.web(routes::web::routes).api(routes::api::routes).health("/up");
         })
         .with_middleware(|middleware, _| {
+            middleware.trust_hosts(["qr.azaralfitrah.web.id", "qr-roket.web.id"]);
             middleware.web(|web| {
                 web.prepend(force_json_for_api);
                 web.append(inertia::middleware(HandleInertiaRequests));
